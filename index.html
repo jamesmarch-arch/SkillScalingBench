@@ -909,7 +909,7 @@ function statDefs(R, s) {
 
   G = 'More multipliers';
   add({ key: 'moreAll', group: G, label: 'More damage (all "more" sources combined)', max: 400, more: true, bench: 20, hint: 'e.g. 3 supports at 20% = 73' });
-  if (dotish) add({ key: 'moreDot', group: G, label: hit ? 'More damage over time and ailment damage (combined)' : 'More damage over time (combined)', max: 200, more: true, bench: 20 });
+  if (dotish) add({ key: 'moreDot', group: G, label: hit ? 'More damage over time or with ailments (multiply them together)' : 'More damage over time (multiply them together)', max: 200, more: true, bench: 20 });
 
   if (hit) {
     G = 'Speed';
