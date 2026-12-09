@@ -136,6 +136,7 @@ fieldset.group legend{font-size:12px;text-transform:uppercase;letter-spacing:.08
 fieldset.group legend+*{clear:both}
 .stat{display:grid;grid-template-columns:1fr 96px;gap:4px 12px;align-items:center;padding:7px 0}
 .stat[hidden]{display:none}
+.speedrows{margin:-4px 0 10px}
 .stat label{grid-column:1/-1;font-size:14px;display:flex;justify-content:space-between;gap:10px}
 .stat label .hint{color:var(--muted);font-size:12px;text-align:right}
 .numwrap{display:flex;align-items:center;gap:4px}
@@ -225,7 +226,8 @@ fieldset.group legend+*{clear:both}
         <li>Some skills add damage equal to a share of your maximum mana, life or energy shield, or let spell damage modifiers apply to the attack at a percentage (Kinetic skills, Power Siphon). The page asks for those totals and ranks them like other stats.</li>
         <li>Base damage at each gem level is worked out the way Path of Building does it: (3.885209 + 0.360246 × (level requirement − 1)) × the skill's base effectiveness × (1 + incremental effectiveness)<sup>level requirement − 1</sup>, times the per-level multiplier.</li>
         <li>Skill-specific stats that depend on conditions (stages, charges, chains, distance and so on) are listed under the skill as "Not modelled". Add them to the "more" slider yourself if they apply.</li>
-        <li>Triggered skills, such as ones granted by items, use triggers per second instead of cast speed, capped by their cooldown.</li>
+        <li>Triggered skills, such as ones granted by items, use triggers per second instead of their own cast time. Cast speed multiplies the triggers per second you type, for triggers that come from your own casting. Left blank, the skill triggers as often as its cooldown allows.</li>
+        <li><b>Cooldowns</b> cap uses per second at 1 ÷ cooldown. Cooldown = base cooldown ÷ (1 + increased cooldown recovery rate), rounded up to whole 33 ms server ticks as Path of Building does, so recovery rate pays off in steps.</li>
       </ul>
       <p class="note" id="dataSource"></p>
 
@@ -320,7 +322,7 @@ const DEFAULT_STATS = {
   inc_phys: 40, inc_light: 40, inc_cold: 40, inc_fire: 40, inc_chaos: 30, incElemental: 30, incDot: 20,
   incIgnite: 0, incBleed: 0, incPoison: 0,
   moreAll: 60, moreDot: 0,
-  incCastSpeed: 15, incAttackSpeed: 20,
+  incCastSpeed: 15, incAttackSpeed: 20, cdr: 0,
   incCrit: 60, critMulti: 30, hitChance: 90,
   dotMulti: 10, dotMulti_phys: 0, dotMulti_light: 0, dotMulti_cold: 0, dotMulti_fire: 0, dotMulti_chaos: 0,
   chanceIgnite: 20, chanceBleed: 30, chancePoison: 30, incDuration: 0,
@@ -656,11 +658,12 @@ function resolve(s, over) {
     R.crit.base += L.critBase || 0;
     R.crit.inc = L.critInc || 0;
     R.crit.multi = L.critMulti || 0;
-    if (L.cd > 0) R.rate.cap = 1 / L.cd;
     if (R.kind !== 'dot' && (R.tags.has('triggered') || (R.kind === 'spell' && !(rec.ct > 0)))) {
-      const auto = L.cd > 0 ? 1 / L.cd : 1;
-      R.rate = { mode: 'fixed', base: s.trigRate > 0 ? s.trigRate : auto, cap: L.cd > 0 ? 1 / L.cd : Infinity, auto };
+      // A typed trigger rate is scaled by cast speed in calc; blank means as often as the cooldown allows.
+      R.rate = { mode: 'fixed', base: s.trigRate > 0 ? s.trigRate : 0, cap: Infinity };
     }
+    // Base cooldown; calc applies cooldown recovery and server-tick rounding.
+    if (L.cd > 0) R.rate.cd = L.cd;
     const df = rec.dotFlags || [];
     TYPES.forEach(t => {
       const v = L['d.' + t];
@@ -733,6 +736,13 @@ function resolve(s, over) {
 }
 
 /* ---------- the calculation ---------- */
+// Path of Building rounds a cooldown up to whole server ticks (33 ms).
+const TICK_RATE = 1 / 0.033;
+function cooldownOf(R, cdr) {
+  if (!(R.rate.cd > 0)) return 0;
+  const raw = R.rate.cd / Math.max(1e-9, 1 + cdr / 100);
+  return Math.ceil(raw * TICK_RATE - 1e-9) / TICK_RATE;
+}
 function calc(R, g0) {
   const g = k => g0(k) + (R.wg[k] || 0);
   const out = { total: 0, hit: 0, ignite: 0, bleed: 0, poison: 0, dot: 0,
@@ -800,9 +810,15 @@ function calc(R, g0) {
   const cm = Math.max(1, (150 + g('critMulti') + R.crit.multi) / 100);
   const critF = 1 + cc * (cm - 1);
   const speedInc = (atk ? g('incAttackSpeed') : g('incCastSpeed')) + R.speedInc;
-  let uses = R.rate.base;
-  if (R.rate.mode !== 'fixed') uses *= Math.max(0, 1 + speedInc / 100) * R.speedMore;
-  uses = Math.min(uses, R.rate.cap);
+  const cd = cooldownOf(R, g('cdr'));
+  const useCap = cd > 0 ? Math.min(R.rate.cap, 1 / cd) : R.rate.cap;
+  let uses;
+  if (R.rate.mode === 'fixed') {
+    // A triggered skill's own cast time doesn't matter; cast speed only speeds up the casts that trigger it.
+    uses = R.rate.base > 0 ? R.rate.base * Math.max(0, 1 + g('incCastSpeed') / 100) : (useCap < Infinity ? useCap : 1);
+  } else uses = R.rate.base * Math.max(0, 1 + speedInc / 100) * R.speedMore;
+  const capped = uses >= useCap - 1e-9;
+  uses = Math.min(uses, useCap);
   const hitCh = atk ? clamp(g('hitChance'), 0, 100) / 100 : 1;
   const clusters = R.clusters + (R.projToClusters ? Math.max(0, Math.floor(g('addProj'))) : 0);
   const hitsPerUse = R.hitsPerUse + clusters * R.clusterShare;
@@ -823,7 +839,7 @@ function calc(R, g0) {
     out.byType[pt.fin] += pt.hit * hps;
   });
   out.hit = perHit * hps;
-  out.info.hit = { perHit, hps, uses, cc, cm, critF, hitCh, more: more * R.more.hit, parts, clusters, hitsPerUse };
+  out.info.hit = { perHit, hps, uses, cd, cap: useCap, capped, cc, cm, critF, hitCh, more: more * R.more.hit, parts, clusters, hitsPerUse };
 
   // Ailments use the hit's base damage after conversion, before increases.
   // Spell, attack, area, projectile and melee modifiers don't apply to them.
@@ -912,11 +928,15 @@ function statDefs(R, s) {
   if (dotish) add({ key: 'moreDot', group: G, label: hit ? 'More damage over time or with ailments (multiply them together)' : 'More damage over time (multiply them together)', max: 200, more: true, bench: 20 });
 
   if (hit) {
+    // Speed sliders sit in the skill panel, next to the hit and trigger fields they work with.
     G = 'Speed';
-    if (R.rate.mode !== 'fixed') {
-      if (atk) add({ key: 'incAttackSpeed', group: G, label: 'Increased attack speed', max: 150, bench: 10 });
-      else add({ key: 'incCastSpeed', group: G, label: 'Increased cast speed', max: 150, bench: 10 });
-    }
+    const fixed = R.rate.mode === 'fixed';
+    if (atk && !fixed) add({ key: 'incAttackSpeed', group: G, place: 'skill', label: 'Increased attack speed', max: 150, bench: 10,
+      hint: R.rate.cd ? 'up to the cooldown cap' : null });
+    else if (!atk) add({ key: 'incCastSpeed', group: G, place: 'skill', label: 'Increased cast speed', max: 150, bench: 10,
+      hint: fixed ? 'scales the triggers per second below' : R.rate.cd ? 'up to the cooldown cap' : null });
+    if (R.rate.cd > 0) add({ key: 'cdr', group: G, place: 'skill', label: 'Increased cooldown recovery rate', max: 100, hard: 1000, bench: 10,
+      hint: 'raises the cap; ' + R.rate.cd + ' s base cooldown' });
 
     G = atk ? 'Critical strikes and accuracy' : 'Critical strikes';
     add({ key: 'incCrit', group: G, label: 'Increased critical strike chance', max: 500, step: 5, bench: 50 });
@@ -960,6 +980,10 @@ function bumpVal(d, v) {
 }
 
 /* ---------- rendering: skill panel ---------- */
+function speedRows(R, s, root) {
+  const defs = statDefs(R, s).filter(d => d.place === 'skill');
+  if (defs.length) root.append(h('div', { class: 'speedrows' }, defs.map(statRow)));
+}
 function field(label, input, hint) {
   return h('label', { class: 'field' }, h('span', { class: 'flabel', text: label }), input, hint ? h('span', { class: 'fhint', text: hint }) : null);
 }
@@ -968,7 +992,7 @@ function numInput(get, set, o) {
   const el = h('input', { type: 'number', inputmode: 'decimal', min: o.min, max: o.max, step: o.step || 'any', value: get(),
     placeholder: o.placeholder, 'aria-label': o.aria });
   el.addEventListener('input', () => {
-    const x = parseFloat(el.value);
+    const x = o.showBlank && el.value === '' ? 0 : parseFloat(el.value);
     if (!Number.isFinite(x)) return;
     set(clamp(x, o.min != null ? o.min : -Infinity, o.max != null ? o.max : Infinity));
     update(o.structural);
@@ -1246,12 +1270,13 @@ function renderSkill() {
 
     if (R.kind === 'attack' && !R.ownAttackTime) weaponPanel(s, rec, R, root);
     if (R.kind !== 'dot') {
+      speedRows(R, s, root);
       const f = [numField(R.kind === 'attack' ? 'Hits per use on one target' : 'Hits per cast on one target', s, 'hitsPerUse',
         { min: 0, step: 0.1, hint: R.clusters ? 'The main hit; cluster explosions are counted separately' : 'Projectiles, repeats, overlaps' })];
       if (R.clusters) f.push(numField('Cluster explosions that hit the target (%)', s, 'clusterShare', { min: 0, max: 100, step: 5,
         hint: 'Depends on the target\'s size. 100% if every cluster lands on it.' }));
       if (R.rate.mode === 'fixed') f.push(numField('Triggers per second', s, 'trigRate', { min: 0, step: 0.05, showBlank: true,
-        placeholder: String(round2(R.rate.auto)), hint: R.rate.cap < Infinity ? 'Cooldown caps it at ' + round2(R.rate.cap) + ' per second. Blank uses the cap.' : 'Blank uses 1 per second.' }));
+        placeholder: R.rate.cd ? 'Cooldown cap' : '1', hint: R.rate.cd ? 'Before cast speed. Blank triggers as often as the cooldown allows.' : 'Before cast speed. Blank uses 1 per second.' }));
       root.append(h('div', { class: 'fields' }, f));
     }
     if (R.hasPhys) conversionBlock(s, root, 'Physical conversion from your gear and tree');
@@ -1308,6 +1333,7 @@ function renderSkill() {
     }
     if (!atk) root.append(h('p', { class: 'fhint', style: 'margin:2px 0 12px', text: 'Turn on a type with 0 damage to compare added damage of that type.' }));
 
+    speedRows(R, s, root);
     root.append(h('div', { class: 'fields' }, atk ? [
       numField('Skill damage (% of base)', s, 'attackDmg', { min: 0, step: 1, hint: 'Damage effectiveness' }),
       numField('Hits per use on one target', s, 'hitsPerUse', { min: 0, step: 0.1, hint: 'Projectiles, repeats, overlaps' })
@@ -1401,8 +1427,7 @@ let sliderRefs = {};
 function renderStats(R) {
   const root = $('#statGroups');
   root.textContent = '';
-  sliderRefs = {};
-  const defs = statDefs(R, state.skill);
+  const defs = statDefs(R, state.skill).filter(d => d.place !== 'skill');
   const order = [];
   const by = {};
   defs.forEach(d => { if (!by[d.group]) { by[d.group] = []; order.push(d.group); } by[d.group].push(d); });
@@ -1532,7 +1557,9 @@ function renderRank(R, r) {
       const eq = equivInc(x.newTotal, R);
       eqTxt = Number.isFinite(eq) ? '≈ +' + Math.round(eq) + '% inc. damage' : '≈ +3000%+ inc. damage';
     } else if (pos) eqTxt = 'reference';
-    else eqTxt = x.capped ? 'at cap' : x.d.key === 'witherEffect' && !(getStat('wither') > 0) ? 'needs wither stacks' : 'no gain';
+    else eqTxt = x.capped ? 'at cap' : x.d.key === 'witherEffect' && !(getStat('wither') > 0) ? 'needs wither stacks'
+      : /^inc(Cast|Attack)Speed$/.test(x.d.key) && r.info.hit && r.info.hit.capped ? 'at cooldown cap'
+      : x.d.key === 'cdr' && r.info.hit && !r.info.hit.capped ? 'not at cooldown cap' : 'no gain';
     const btn = h('button', { type: 'button', title: 'Apply ' + x.d.benchLabel + ' to ' + x.d.label, disabled: !pos,
       onclick: () => (x.level ? applyLevel(x.nv) : x.quality ? applyQuality(x.nv) : applyStep(x.d.key, x.nv)) },
       h('span', { class: 'no', text: String(i + 1) }),
@@ -1572,7 +1599,8 @@ function renderHow(R, r) {
         fx(p.res) + ' resistance × ' + fx(p.taken) + ' taken = ' + fmt(p.hit) + ' per hit');
     });
     const rateTxt = R.rate.mode === 'fixed' ? 'triggers/s' : 'uses/s';
-    li('Hit rate', hi.uses.toFixed(2) + ' ' + rateTxt + ' × ' + round2(hi.hitsPerUse) + ' hits per use' +
+    const cdTxt = hi.cd > 0 ? ' (' + round2(hi.cd) + ' s cooldown caps it at ' + hi.cap.toFixed(2) + '/s' + (hi.capped ? ', reached' : '') + ')' : '';
+    li('Hit rate', hi.uses.toFixed(2) + ' ' + rateTxt + cdTxt + ' × ' + round2(hi.hitsPerUse) + ' hits per use' +
       (hi.clusters ? ' (' + R.hitsPerUse + ' + ' + hi.clusters + ' clusters × ' + Math.round(R.clusterShare * 100) + '%)' : '') + (R.kind === 'attack' ? ' × ' + Math.round(hi.hitCh * 100) + '% to hit' : '') +
       ' = ' + hi.hps.toFixed(2) + ' hits/s → ' + fmt(r.hit) + ' hit DPS');
   }
@@ -1646,7 +1674,7 @@ $('#resetStats').addEventListener('click', () => {
 
 /* ---------- update loop ---------- */
 function update(structural) {
-  if (structural) renderSkill();
+  if (structural) { sliderRefs = {}; renderSkill(); }
   const R = resolve(state.skill);
   if (structural) renderStats(R);
   renderSkillInfo(R);
