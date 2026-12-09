@@ -259,7 +259,7 @@ fieldset.group legend+*{clear:both}
 
       <h3>What it leaves out</h3>
       <ul>
-        <li>Single target only. Debuffs like shock and wither are assumed to be applied all the time at the value you enter. Each wither stack is 6% increased chaos damage taken, times (1 + increased effect of Withered); that slider only appears while you have stacks.</li>
+        <li>Single target only. Debuffs like shock and wither are assumed to be applied all the time at the value you enter. Each wither stack is 6% increased chaos damage taken, times (1 + increased effect of Withered), so the effect slider does nothing until you have stacks.</li>
         <li>Minion skills, auras, heralds, and skills that deal damage based on life or charges (such as Righteous Fire and Discharge) aren't in the skill list.</li>
         <li>Armour is a flat physical damage reduction %. Impale, Perfect Agony, Crimson Dance, stacking ignites, and "with hits" / "conditional" modifiers are not modelled.</li>
         <li>Ailment base values follow Path of Building. Check the patch notes if a league changes them.</li>
@@ -944,9 +944,8 @@ function statDefs(R, s) {
   if (hasChaos) add({ key: 'chaosResReduction', group: G, label: 'Enemy chaos resistance reduction', max: 60, bench: 10 });
   add({ key: 'shock', group: G, label: 'Shock / increased damage taken', max: 60, hard: 300, bench: 10, hint: 'assumed always applied' });
   if (hasChaos) add({ key: 'wither', group: G, label: 'Wither stacks', max: 15, hard: 15, unit: '', bench: 5, benchLabel: '+5 stacks', hint: '+6% chaos damage taken each' });
-  // Only shown and ranked while there are wither stacks (see update()).
   if (hasChaos) add({ key: 'witherEffect', group: G, label: 'Increased effect of Withered', max: 100, hard: 500, bench: 20,
-    hint: 'scales the 6% per stack; few sources' });
+    hint: 'scales the 6% per stack; does nothing without stacks' });
 
   D.forEach(d => {
     const w = R.wg[d.key];
@@ -1495,7 +1494,7 @@ function renderRank(R, r) {
   const s = state.skill;
   const list = $('#rankList');
   list.textContent = '';
-  const rows = statDefs(R, s).filter(d => d.key !== 'witherEffect' || getStat('wither') > 0).map(d => {
+  const rows = statDefs(R, s).map(d => {
     const cur = getStat(d.key);
     const nv = bumpVal(d, cur);
     if (nv === cur) return { d, gain: 0, nv, capped: true };
@@ -1533,7 +1532,7 @@ function renderRank(R, r) {
       const eq = equivInc(x.newTotal, R);
       eqTxt = Number.isFinite(eq) ? '≈ +' + Math.round(eq) + '% inc. damage' : '≈ +3000%+ inc. damage';
     } else if (pos) eqTxt = 'reference';
-    else eqTxt = x.capped ? 'at cap' : 'no gain';
+    else eqTxt = x.capped ? 'at cap' : x.d.key === 'witherEffect' && !(getStat('wither') > 0) ? 'needs wither stacks' : 'no gain';
     const btn = h('button', { type: 'button', title: 'Apply ' + x.d.benchLabel + ' to ' + x.d.label, disabled: !pos,
       onclick: () => (x.level ? applyLevel(x.nv) : x.quality ? applyQuality(x.nv) : applyStep(x.d.key, x.nv)) },
       h('span', { class: 'no', text: String(i + 1) }),
@@ -1651,8 +1650,6 @@ function update(structural) {
   const R = resolve(state.skill);
   if (structural) renderStats(R);
   renderSkillInfo(R);
-  const we = sliderRefs.witherEffect;
-  if (we && we.row) we.row.hidden = !(getStat('wither') > 0);
   const ws = document.getElementById('weaponSum');
   if (ws) ws.replaceChildren(...(R.weapon ? [weaponSummary(R.weapon)] : []));
   renderResults(R);
