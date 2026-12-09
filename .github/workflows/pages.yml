@@ -1,0 +1,56 @@
+# Publishes the page (index.html + skills.js) to GitHub Pages on every push to main.
+# The tools/ folder is only for rebuilding skills.js locally and is not published.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check that the page's scripts parse
+        run: |
+          node --check skills.js
+          node -e "
+            const html = require('fs').readFileSync('index.html', 'utf8');
+            const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+            if (!blocks.length) throw new Error('no inline script found');
+            blocks.forEach(code => new Function(code));
+            console.log('index.html:', blocks.length, 'inline script(s) parse');
+          "
+
+      - name: Collect the site
+        run: |
+          mkdir _site
+          cp index.html skills.js _site/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Skill Scaling Bench · Path of Exile 1</title>
+<style>
+:root{
+  --bg:#eceef3; --panel:#ffffff; --panel-2:#f4f5f8; --input:#ffffff; --ink:#1a1c25; --muted:#5d6273; --line:#d9dce5;
+  --accent:#1f8a4f; --accent-ink:#ffffff; --accent-soft:#ddf1e4; --good:#1d7a45; --bar:#3faf6d; --track:#e3e6ed;
+  --hits:#8a5cc7; --warn:#9a6200;
+  --phys:#7a7a84; --fire:#d2501d; --cold:#2a7fc0; --light:#a88300; --chaos:#8e3aa8;
+  --shadow:0 1px 2px rgba(20,24,40,.05),0 6px 18px rgba(20,24,40,.05);
+  --radius:10px;
+  --mono:ui-monospace,"Cascadia Mono","Cascadia Code",SFMono-Regular,Menlo,Consolas,monospace;
+  --display:"Bahnschrift Condensed","Bahnschrift","Roboto Condensed","Oswald","Arial Narrow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#15141b; --panel:#1d1c25; --panel-2:#25242f; --input:#131219; --ink:#e8e7ef; --muted:#9b99ab; --line:#33323f;
+    --accent:#6fcf8f; --accent-ink:#10161a; --accent-soft:#1f3529; --good:#6fcf8f; --bar:#6fcf8f; --track:#34333f;
+    --hits:#b98ae6; --warn:#e8b04a;
+    --phys:#b4b3bd; --fire:#ff7a45; --cold:#5fb0ee; --light:#e8c33a; --chaos:#c27ae0;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header.top{max-width:1280px;margin:0 auto;padding:20px 20px 16px}
+header.top h1{margin:0;font-family:var(--display);font-stretch:condensed;font-weight:700;font-size:32px;line-height:1.1;letter-spacing:.01em}
+header.top p{margin:4px 0 0;color:var(--muted);font-size:14.5px;max-width:640px}
+.layout{max-width:1280px;margin:0 auto;padding:0 20px 48px;display:grid;gap:18px;
+  grid-template-columns:minmax(340px,5fr) minmax(0,6fr);grid-template-areas:"results controls"}
+.results{grid-area:results;position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin}
+.controls{grid-area:controls;min-width:0}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr;grid-template-areas:"results" "controls"}
+  .results{position:static;max-height:none;overflow:visible}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.panel:last-child{margin-bottom:0}
+.panel h2{margin:0 0 12px;font-family:var(--display);font-stretch:condensed;font-weight:600;font-size:21px;line-height:1.2;text-transform:uppercase;letter-spacing:.02em;color:var(--muted)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.panel-head h2{margin:0}
+.note{color:var(--muted);font-size:13px;margin:0 0 10px}
+.btn{font:inherit;font-size:13.5px;font-weight:600;padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--input);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.affixes{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:4px 0 10px}
+.affixcol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.affixcol select{width:100%;min-width:0}
+.wsum{background:var(--input);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;display:flex;flex-direction:column;gap:4px}
+.wline{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.wdmg{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12.5px}
+.wdmg i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+@media (max-width:860px){.affixes{grid-template-columns:1fr}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],select{font:inherit;font-size:14px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%;min-width:0}
+input[type=number]{font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+select option,select optgroup{background:var(--panel);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+
+/* results */
+.big{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.big .n{font-family:var(--mono);font-size:44px;font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--accent)}
+.big .u{color:var(--muted);font-weight:600}
+.sub{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.typebar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--track);margin:14px 0 6px}
+.typebar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 14px;margin:0;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;margin:6px 0 0}
+.tiles>div{border-top:1px solid var(--line);padding:8px 0 10px;min-width:0}
+.tiles dt{font-size:12.5px;color:var(--muted)}
+.tiles dd{margin:2px 0 0;font-family:var(--mono);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tiles dd small{display:block;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:11.5px;font-weight:400;color:var(--muted)}
+@media (max-width:420px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kv dt.sep,.kv dd.sep{border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.kv small{font-weight:400;color:var(--muted)}
+.rank{list-style:none;margin:0;padding:0}
+.rank li+li{margin-top:2px}
+.rank button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:18px minmax(0,1.25fr) minmax(48px,1fr) auto;gap:1px 12px;width:100%;padding:7px 6px;border-radius:7px;cursor:pointer;align-items:center}
+.rank button:hover{background:var(--panel-2)}
+.rank button:focus-visible{outline:2px solid var(--accent)}
+.rank .no{grid-column:1;grid-row:1;color:var(--muted);font-family:var(--mono);font-size:11px;text-align:right}
+.rank .nm{grid-column:2;grid-row:1;font-size:13.5px;font-weight:600;min-width:0}
+.rank .nm em{font-style:normal;font-weight:400;color:var(--muted);font-size:12px;margin-left:4px;white-space:nowrap}
+.rank .track{grid-column:3;grid-row:1;height:11px;border-radius:3px;background:var(--track);overflow:hidden}
+.rank .track span{display:block;height:100%;background:var(--bar);border-radius:3px}
+.rank .gain{grid-column:4;grid-row:1;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13.5px;text-align:right;white-space:nowrap;min-width:6ch}
+.rank .eq{grid-column:2;grid-row:2;font-size:11.5px;color:var(--muted)}
+.rank .abs{grid-column:3/5;grid-row:2;font-size:11.5px;color:var(--muted);text-align:right;font-family:var(--mono);white-space:nowrap}
+.rank li.zero .nm{font-weight:400;color:var(--muted)}
+.rank li.zero .gain{color:var(--muted)}
+
+/* skill panel */
+.saved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.saved select{width:auto;flex:1 1 160px}
+.msg{font-size:12px;color:var(--good);min-height:1em}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px;margin-bottom:12px}
+.fields.two{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.field{display:block;min-width:0}
+.flabel{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.fhint{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.block{margin-bottom:12px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel-2)}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink);padding:7px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg{background:var(--input)}
+.seg button{font-weight:600}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:99px;padding:5px 11px 5px 9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--c);box-sizing:border-box}
+.chip[aria-pressed=true]{border-color:var(--c);font-weight:600}
+.chip[aria-pressed=true]::before{background:var(--c)}
+.chip:disabled{opacity:.45;cursor:default}
+.dmgrow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(70px,110px) auto minmax(70px,110px);gap:8px;align-items:center;margin-bottom:6px}
+.dmgrow .t{font-size:13.5px;display:flex;align-items:center;gap:7px}
+.dmgrow .t i{width:10px;height:10px;border-radius:2px;background:var(--c);display:inline-block}
+.dmgrow .dash{color:var(--muted)}
+.sub-h{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin:16px 0 8px;font-weight:700}
+.convrow{display:grid;grid-template-columns:auto minmax(100px,150px) auto minmax(70px,100px) auto;gap:8px;align-items:center;font-size:13.5px}
+@media (max-width:520px){.convrow{grid-template-columns:1fr 1fr}.convrow span{grid-column:1/-1}}
+
+/* stats */
+fieldset.group{border:0;border-top:1px solid var(--line);margin:0;padding:10px 0 4px}
+fieldset.group:first-child{border-top:0;padding-top:0}
+fieldset.group legend{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700;padding:0 0 4px;float:left;width:100%}
+fieldset.group legend+*{clear:both}
+.stat{display:grid;grid-template-columns:1fr 96px;gap:4px 12px;align-items:center;padding:7px 0}
+.stat[hidden]{display:none}
+.stat label{grid-column:1/-1;font-size:14px;display:flex;justify-content:space-between;gap:10px}
+.stat label .hint{color:var(--muted);font-size:12px;text-align:right}
+.numwrap{display:flex;align-items:center;gap:4px}
+.numwrap .unit{color:var(--muted);font-size:12px;min-width:12px}
+
+/* how */
+#howPanel h3{font-family:var(--display);font-stretch:condensed;font-weight:600;font-size:17px;text-transform:uppercase;letter-spacing:.02em;margin:18px 0 6px}
+#howPanel p,#howPanel li{font-size:13.5px;color:var(--ink)}
+#howPanel ul{padding-left:18px;margin:6px 0}
+#howPanel code,.formula{font-family:var(--mono);font-size:12.5px}
+.formula{display:block;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.live{list-style:none;padding:0 !important}
+.live li{font-family:var(--mono);font-size:12px !important;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-bottom:6px;overflow-wrap:anywhere}
+.live li b{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;display:block;margin-bottom:2px}
+.muted{color:var(--muted)}
+.note.warn{color:var(--warn)}
+
+/* skill picker */
+.picker{position:relative;margin-bottom:12px}
+.picker input[type=search]{font:inherit;font-size:15px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+.picklist{list-style:none;margin:4px 0 0;padding:4px;position:absolute;left:0;right:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:340px;overflow:auto}
+.picklist[hidden]{display:none}
+.picklist button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:7px 9px;border-radius:7px;cursor:pointer}
+.picklist button:hover,.picklist button:focus-visible{background:var(--accent-soft);outline:none}
+.picklist .pn{font-size:14px}
+.picklist .pm{font-size:12px;color:var(--muted);text-align:right}
+.picklist li.none{font-size:13px;color:var(--muted);padding:7px 9px}
+.skillinfo{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.skillinfo .kv{font-size:13.5px}
+.skillinfo .kv dd{font-weight:500}
+.skillinfo .fhint{margin-top:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Skill Scaling Bench</h1>
+  <p>Path of Exile 1: pick a skill, enter your build's totals, and see which stats scale it the most.</p>
+</header>
+
+<main class="layout">
+  <aside class="results" aria-label="Results">
+    <section class="panel" id="sustained" aria-live="polite">
+      <h2>Sustained damage</h2>
+      <div class="big"><span class="n" id="totalDps">0</span><span class="u">DPS</span></div>
+      <div class="sub" id="skillLine"></div>
+      <div class="typebar" id="typeBar" aria-hidden="true"></div>
+      <div class="legend" id="typeLegend"></div>
+      <dl class="tiles" id="breakdown"></dl>
+    </section>
+    <section class="panel" id="next">
+      <h2>What to scale next</h2>
+      <p class="note">Each row adds one typical step to a stat (shown in grey) and measures the change in sustained DPS. For a gem, rows also show +1 gem level and more quality when quality changes its damage. "≈" is how much generic increased damage gives the same gain. Click a row to apply that step.</p>
+      <ol class="rank" id="rankList"></ol>
+    </section>
+  </aside>
+
+  <div class="controls">
+    <section class="panel" id="skillPanel">
+      <div class="panel-head"><h2>Skill</h2></div>
+      <div class="saved">
+        <button type="button" class="btn primary" id="saveSkill">Save skill</button>
+        <select id="savedSelect" aria-label="Saved skills"></select>
+        <button type="button" class="btn" id="loadSaved">Load</button>
+        <button type="button" class="btn" id="deleteSaved">Delete</button>
+        <span class="msg" id="saveMsg" role="status"></span>
+      </div>
+      <div id="skillFields"></div>
+    </section>
+
+    <section class="panel" id="statsPanel">
+      <div class="panel-head">
+        <h2>Scaling stats</h2>
+        <button type="button" class="btn" id="resetStats">Reset to defaults</button>
+      </div>
+      <p class="note">Only the stats that affect this skill are shown. Values are your character's totals for this skill.</p>
+      <div id="statGroups"></div>
+    </section>
+
+    <section class="panel" id="howPanel">
+      <h2>How it is calculated</h2>
+      <p class="note">Your current numbers, one line for each damage component:</p>
+      <ul class="live" id="howLive"></ul>
+
+      <h3>Where the skill numbers come from</h3>
+      <ul>
+        <li>Path of Building skills use Path of Building's own data for each level: base damage, cast time or attack damage %, added damage effectiveness, crit chance, cooldown, built-in conversion, built-in ailment chance and the skill's own "more" and "increased" modifiers. Quality is applied where it changes those numbers, including extra cluster explosions.</li>
+        <li>Some skills add damage equal to a share of your maximum mana, life or energy shield, or let spell damage modifiers apply to the attack at a percentage (Kinetic skills, Power Siphon). The page asks for those totals and ranks them like other stats.</li>
+        <li>Base damage at each gem level is worked out the way Path of Building does it: (3.885209 + 0.360246 × (level requirement − 1)) × the skill's base effectiveness × (1 + incremental effectiveness)<sup>level requirement − 1</sup>, times the per-level multiplier.</li>
+        <li>Skill-specific stats that depend on conditions (stages, charges, chains, distance and so on) are listed under the skill as "Not modelled". Add them to the "more" slider yourself if they apply.</li>
+        <li>Triggered skills, such as ones granted by items, use triggers per second instead of cast speed, capped by their cooldown.</li>
+      </ul>
+      <p class="note" id="dataSource"></p>
+
+      <h3>Hits</h3>
+      <span class="formula">damage per hit = Σ over damage types (base + added × effectiveness) × (1 + Σ increased) × Π more × crit factor × (1 − enemy resistance) × (1 + damage taken)</span>
+      <ul>
+        <li><b>Spells:</b> the gem's base damage is used as is. Added flat damage is multiplied by the gem's damage effectiveness. Uses per second = 1 ÷ cast time × (1 + increased cast speed).</li>
+        <li><b>Attacks:</b> weapon damage multiplied by the skill's "% of base damage", plus added damage multiplied by its effectiveness. Uses per second = weapon attacks per second × the skill's attack speed × (1 + increased attack speed). Hits are then multiplied by chance to hit.</li>
+        <li><b>Built weapons:</b> a rare weapon from a base and up to three prefixes and three suffixes that can roll at item level 84. Local mods change the weapon itself: added damage, % increased physical damage (together with quality), attack speed and critical strike chance. Other mods, like critical strike multiplier or spell damage, are added on top of your sliders, and the slider says how much comes from the weapon. Mods the page doesn't model are listed under the weapon.</li>
+        <li>All "increased" modifiers that apply to a piece of damage are added together into one pool. Area, projectile and melee damage count only when the skill has that tag. Each "more" modifier multiplies separately; the "more" slider is their combined product.</li>
+        <li><b>Crit factor</b> = 1 + crit chance × (crit multiplier − 1). Crit chance = base × (1 + increased crit chance), capped at 100%. Crit multiplier starts at 150%.</li>
+        <li><b>Conversion</b> goes Physical → Lightning → Cold → Fire → Chaos. The skill's own conversion is applied first, and conversion from gear fills the rest up to 100%. Converted damage, and damage gained as extra, gets increases for both its original type and its new type. "Gained as extra" uses the physical damage before conversion.</li>
+        <li><b>Resistance</b> = enemy resistance − reduction (curses, exposure) − penetration. Penetration affects hits only.</li>
+      </ul>
+
+      <h3>Damaging ailments</h3>
+      <ul>
+        <li>Ailments use the <i>base</i> damage of the hit (after conversion, before increases). Only modifiers that apply to the ailment scale them. For example, increased physical damage scales bleed but does not scale ignite from physical converted to fire.</li>
+        <li>As in Path of Building, spell, attack, area, projectile and melee damage modifiers don't apply to ailments. Neither do crit multiplier, penetration or "with hits" modifiers.</li>
+        <li><b>Ignite:</b> 90% of the hit's base fire damage per second, for 4 s. Only the strongest ignite applies. Crits always ignite. Uptime = min(1, ignites per second × duration).</li>
+        <li><b>Bleed:</b> 70% of the hit's base physical damage per second, for 5 s. Attacks only, strongest one only, and armour doesn't reduce it. The extra damage against moving enemies is not counted.</li>
+        <li><b>Poison:</b> 30% of the hit's base physical + chaos damage per second, for 2 s. Poisons stack without a limit, so stacks = poisons per second × duration.</li>
+        <li>Ailment DPS = base × rate × (1 + Σ increased) × Π more × (1 + damage over time multiplier) × (1 − resistance) × (1 + damage taken).</li>
+      </ul>
+
+      <h3>Damage over time from the skill</h3>
+      <span class="formula">DPS = base damage per second × (1 + Σ increased) × Π more × (1 + DoT multiplier) × (1 − resistance after reduction) × (1 + damage taken)</span>
+      <ul>
+        <li>Spell, attack, area and projectile damage apply only when the skill says those modifiers apply to its damage over time. One instance of the skill's damage over time is counted.</li>
+      </ul>
+
+      <h3>What it leaves out</h3>
+      <ul>
+        <li>Single target only. Debuffs like shock and wither are assumed to be applied all the time at the value you enter. Each wither stack is 6% increased chaos damage taken, times (1 + increased effect of Withered); that slider only appears while you have stacks.</li>
+        <li>Minion skills, auras, heralds, and skills that deal damage based on life or charges (such as Righteous Fire and Discharge) aren't in the skill list.</li>
+        <li>Armour is a flat physical damage reduction %. Impale, Perfect Agony, Crimson Dance, stacking ignites, and "with hits" / "conditional" modifiers are not modelled.</li>
+        <li>Ailment base values follow Path of Building. Check the patch notes if a league changes them.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<script src="skills.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ---------- constants ---------- */
+const TYPES = ['phys', 'light', 'cold', 'fire', 'chaos']; // conversion order
+const CONV_TARGETS = ['light', 'cold', 'fire', 'chaos'];
+const NAME = { phys: 'Physical', light: 'Lightning', cold: 'Cold', fire: 'Fire', chaos: 'Chaos' };
+const ELEM = new Set(['light', 'cold', 'fire']);
+const AIL = {
+  ignite: { name: 'Ignite', type: 'fire',  pct: 0.9, dur: 4 },
+  bleed:  { name: 'Bleed',  type: 'phys',  pct: 0.7, dur: 5 },
+  poison: { name: 'Poison', type: 'chaos', pct: 0.3, dur: 2 }
+};
+const KIND_LABEL = { spell: 'Spell hit', attack: 'Attack hit', dot: 'Damage over time' };
+const SRC_LABEL = { gem: 'Gem', trans: 'Transfigured gem', vaal: 'Vaal gem', item: 'Granted by an item' };
+const STORE_KEY = 'skillScalingBench.v1';
+
+/* ---------- Path of Building skill data (skills.js) ---------- */
+const DATA = (window.POE_SKILLS && Array.isArray(window.POE_SKILLS.skills)) ? window.POE_SKILLS : null;
+const SKILL_BY_ID = {};
+if (DATA) DATA.skills.forEach(x => { SKILL_BY_ID[x.id] = x; });
+
+const SKILL_DEFAULTS = {
+  name: 'New skill', template: 'custom-spell', src: DATA ? 'pob' : 'custom',
+  pobId: 'Fireball', level: 20, quality: 20, charLevel: 90, trigRate: 0, clusterShare: 50,
+  kind: 'spell',
+  dmg: { phys: { on: false, min: 0, max: 0 }, light: { on: false, min: 0, max: 0 }, cold: { on: false, min: 0, max: 0 },
+         fire: { on: false, min: 0, max: 0 }, chaos: { on: false, min: 0, max: 0 } },
+  castTime: 0.75, spellCrit: 6, spellEff: 100,
+  aps: 1.4, weaponCrit: 6, attackDmg: 100,
+  hitsPerUse: 1, convTo: 'light', convPct: 0,
+  ailments: { ignite: false, bleed: false, poison: false },
+  dotType: 'fire', dotBase: 500, dotIsSpell: true,
+  // Weapon for attacks: built from a base and mods, or entered by hand (dmg, aps, weaponCrit)
+  weapon: { mode: 'build', type: '', base: '', quality: 20, roll: 'avg', pre: ['', '', ''], suf: ['', '', ''] },
+  enemy: { eleRes: 40, chaosRes: 25, physDR: 0 }
+};
+
+const TEMPLATES = [
+  { id: 'custom-spell',  label: 'Blank spell hit', skill: { name: 'My spell', kind: 'spell', dmg: { fire: { on: true, min: 100, max: 150 } } } },
+  { id: 'custom-attack', label: 'Blank attack', skill: { name: 'My attack', kind: 'attack', dmg: { phys: { on: true, min: 100, max: 200 } } } },
+  { id: 'custom-dot',    label: 'Blank damage over time', skill: { name: 'My damage over time skill', kind: 'dot' } }
+];
+
+const DEFAULT_STATS = {
+  flat_phys: 0, flat_light: 0, flat_cold: 0, flat_fire: 0, flat_chaos: 0, gainExtra: 0,
+  incDamage: 30, incSpell: 60, incAttack: 50, incArea: 0, incProjectile: 0, incMelee: 0,
+  inc_phys: 40, inc_light: 40, inc_cold: 40, inc_fire: 40, inc_chaos: 30, incElemental: 30, incDot: 20,
+  incIgnite: 0, incBleed: 0, incPoison: 0,
+  moreAll: 60, moreDot: 0,
+  incCastSpeed: 15, incAttackSpeed: 20,
+  incCrit: 60, critMulti: 30, hitChance: 90,
+  dotMulti: 10, dotMulti_phys: 0, dotMulti_light: 0, dotMulti_cold: 0, dotMulti_fire: 0, dotMulti_chaos: 0,
+  chanceIgnite: 20, chanceBleed: 30, chancePoison: 30, incDuration: 0,
+  resReduction: 0, penetration: 0, chaosResReduction: 0, shock: 0, wither: 0, witherEffect: 0,
+  maxMana: 1500, maxLife: 4000, maxES: 0, addProj: 0
+};
+const RES_STAT = { mana: 'maxMana', life: 'maxLife', es: 'maxES' };
+const RES_NAME = { mana: 'maximum mana', life: 'maximum life', es: 'maximum energy shield' };
+
+/* ---------- helpers ---------- */
+const $ = sel => document.querySelector(sel);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d) => { const n = +v; return Number.isFinite(n) ? n : d; };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function round2(n) { return Math.round(n * 100) / 100; }
+function fmt(n) {
+  if (!Number.isFinite(n)) return '–';
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  return n.toLocaleString(undefined, { maximumFractionDigits: a < 100 ? 1 : 0 });
+}
+function fmtFull(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString() : '–'; }
+function fx(n) { return (Math.round(n * 1000) / 1000).toFixed(n >= 10 ? 1 : 2); }
+function pct(n) { return (Math.round(n * 10) / 10) + '%'; }
+
+function h(tag, props) {
+  const e = document.createElement(tag);
+  if (props) for (const k of Object.keys(props)) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'value') e.value = v;
+    else if (k === 'checked') e.checked = !!v;
+    else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (let i = 2; i < arguments.length; i++) {
+    [].concat(arguments[i]).forEach(c => {
+      if (c == null || c === false) return;
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+  }
+  return e;
+}
+
+function mkSkill(p) {
+  p = p || {};
+  const s = JSON.parse(JSON.stringify(SKILL_DEFAULTS));
+  for (const k of Object.keys(SKILL_DEFAULTS)) {
+    if (p[k] === undefined || p[k] === null) continue;
+    if (k === 'dmg') {
+      TYPES.forEach(t => {
+        const d = p.dmg && p.dmg[t];
+        if (!d) return;
+        if (d.on !== undefined) s.dmg[t].on = !!d.on;
+        s.dmg[t].min = Math.max(0, num(d.min, s.dmg[t].min));
+        s.dmg[t].max = Math.max(0, num(d.max, s.dmg[t].max));
+      });
+    } else if (k === 'ailments') {
+      Object.keys(s.ailments).forEach(a => { if (p.ailments[a] !== undefined) s.ailments[a] = !!p.ailments[a]; });
+    } else if (k === 'weapon') {
+      const w = p.weapon, d = s.weapon;
+      if (w.mode === 'hand' || w.mode === 'build') d.mode = w.mode;
+      ['type', 'base'].forEach(x => { if (typeof w[x] === 'string') d[x] = w[x]; });
+      d.quality = clamp(num(w.quality, d.quality), 0, 30);
+      if (ROLL_LABEL[w.roll]) d.roll = w.roll;
+      ['pre', 'suf'].forEach(x => { if (Array.isArray(w[x])) d[x] = [0, 1, 2].map(i => typeof w[x][i] === 'string' ? w[x][i] : ''); });
+    } else if (k === 'enemy') {
+      Object.keys(s.enemy).forEach(a => { s.enemy[a] = num(p.enemy[a], s.enemy[a]); });
+    } else if (typeof SKILL_DEFAULTS[k] === 'number') {
+      s[k] = num(p[k], SKILL_DEFAULTS[k]);
+    } else if (typeof SKILL_DEFAULTS[k] === 'boolean') {
+      s[k] = !!p[k];
+    } else {
+      s[k] = String(p[k]);
+    }
+  }
+  if (!KIND_LABEL[s.kind]) s.kind = 'spell';
+  if (!CONV_TARGETS.includes(s.convTo)) s.convTo = 'light';
+  if (!TYPES.includes(s.dotType)) s.dotType = 'fire';
+  if (s.src !== 'pob' && s.src !== 'custom') s.src = 'custom';
+  if (s.src === 'pob' && !SKILL_BY_ID[s.pobId]) s.src = 'custom';
+  if (s.kind !== 'dot' && !TYPES.some(t => s.dmg[t].on)) s.dmg.fire.on = true;
+  if (!WDATA) s.weapon.mode = 'hand';
+  else ensureWeapon(s, s.src === 'pob' ? SKILL_BY_ID[s.pobId] : null, false);
+  return s;
+}
+function cleanStats(o) {
+  const out = Object.assign({}, DEFAULT_STATS);
+  if (o && typeof o === 'object') for (const k of Object.keys(DEFAULT_STATS)) out[k] = num(o[k], DEFAULT_STATS[k]);
+  return out;
+}
+
+/* ---------- weapons: bases and explicit mods from Path of Building ---------- */
+const WDATA = DATA && DATA.weapons ? DATA.weapons : null;
+const WBASE = {}, WMOD = {};
+if (WDATA) {
+  WDATA.bases.forEach(b => { WBASE[b.n] = b; });
+  WDATA.mods.forEach(m => { WMOD[m.id] = m; });
+}
+// How the weapon's global stats are named next to the weapon.
+const STAT_SHORT = { critMulti: '% critical strike multiplier', incSpell: '% increased spell damage', incElemental: '% increased elemental damage',
+  incDot: '% increased damage over time', dotMulti: '% damage over time multiplier', incAttack: '% increased attack damage', incDamage: '% increased damage',
+  chanceIgnite: '% chance to ignite', chancePoison: '% chance to poison', chanceBleed: '% chance to bleed' };
+['phys', 'light', 'cold', 'fire', 'chaos'].forEach(t => {
+  const n = { phys: 'physical', light: 'lightning', cold: 'cold', fire: 'fire', chaos: 'chaos' }[t];
+  STAT_SHORT['inc_' + t] = '% increased ' + n + ' damage';
+  STAT_SHORT['dotMulti_' + t] = '% ' + n + ' damage over time multiplier';
+});
+const ROLL_LABEL = { min: 'Lowest rolls', avg: 'Average rolls', max: 'Highest rolls' };
+
+function weaponTypesFor(rec) {
+  if (!WDATA) return [];
+  const all = WDATA.types.filter(t => WDATA.bases.some(b => b.t === t));
+  if (!rec || !rec.wt) return all;
+  const ok = all.filter(t => rec.wt.includes(t));
+  return ok.length ? ok : all;
+}
+const basesOfType = t => WDATA.bases.filter(b => b.t === t);
+const basePdps = b => (b.ph[0] + b.ph[1]) / 2 * b.aps;
+// The top tier base (as the game tags it) with the most physical damage per second.
+function defaultBase(t) {
+  const list = basesOfType(t);
+  const tops = list.filter(b => b.top);
+  return (tops.length ? tops : list).slice().sort((a, b) => basePdps(b) - basePdps(a) || b.lvl - a.lvl)[0];
+}
+const modPool = base => (WDATA.sigs[base.sig] || []).map(([i, tier]) => ({ m: WDATA.mods[i], tier }));
+// Default affixes: tier 2 added fire, cold and lightning damage as prefixes;
+// tier 1 attack speed, critical strike chance and critical strike multiplier as suffixes.
+function defaultMods(base) {
+  const pool = modPool(base);
+  const pick = (test, tier) => {
+    const c = pool.filter(x => test(x.m));
+    c.sort((a, b) => Math.abs(a.tier - tier) - Math.abs(b.tier - tier) || b.m.lvl - a.m.lvl);
+    return c.length ? c[0].m.id : '';
+  };
+  const addOf = t => m => m.a === 'P' && m.eff.length === 1 && m.eff[0].k === 'add' && m.eff[0].t === t;
+  const one = (k, st) => m => m.a === 'S' && m.eff.length === 1 && m.eff[0].k === k && (!st || m.eff[0].s === st);
+  return {
+    pre: [pick(addOf('fire'), 2), pick(addOf('cold'), 2), pick(addOf('light'), 2)],
+    suf: [pick(one('las'), 1), pick(one('lcc'), 1), pick(one('g', 'critMulti'), 1)]
+  };
+}
+// Make sure the skill's weapon is a type the skill can use, with a base and mods.
+function ensureWeapon(s, rec, reset) {
+  if (!WDATA) return;
+  const w = s.weapon;
+  const types = weaponTypesFor(rec);
+  // A type the skill can't use gets the allowed type with the strongest top tier base.
+  if (!types.includes(w.type)) {
+    w.type = types.slice().sort((a, b) => basePdps(defaultBase(b)) - basePdps(defaultBase(a)))[0];
+    reset = true;
+  }
+  if (reset || !WBASE[w.base] || WBASE[w.base].t !== w.type) {
+    const b = defaultBase(w.type);
+    w.base = b.n;
+    const d = defaultMods(b);
+    w.pre = d.pre; w.suf = d.suf;
+  }
+}
+// The weapon's own numbers from its base, quality, implicit and the chosen mods.
+function computeWeapon(w, baseOverride) {
+  const b = baseOverride || WBASE[w.base];
+  if (!b) return null;
+  const pool = new Set(modPool(b).map(x => x.m.id));
+  const roll = r => (w.roll === 'min' ? r[0] : w.roll === 'max' ? r[1] : (r[0] + r[1]) / 2);
+  const add = {}, g = {}, gaddTypes = [], used = [];
+  let lphys = 0, las = 0, lcc = 0;
+  const apply = e => {
+    if (e.k === 'add') { const a = add[e.t] || [0, 0]; a[0] += roll(e.lo); a[1] += roll(e.hi); add[e.t] = a; }
+    else if (e.k === 'gadd') { g['flat_' + e.t] = (g['flat_' + e.t] || 0) + (roll(e.lo) + roll(e.hi)) / 2; gaddTypes.push(e.t); }
+    else if (e.k === 'lphys') lphys += roll(e.v);
+    else if (e.k === 'las') las += roll(e.v);
+    else if (e.k === 'lcc') lcc += roll(e.v);
+    else if (e.k === 'g') g[e.s] = (g[e.s] || 0) + roll(e.v);
+  };
+  (b.imp || []).forEach(apply);
+  const groups = new Set();
+  w.pre.concat(w.suf).forEach(id => {
+    const m = WMOD[id];
+    if (!m || !pool.has(id) || groups.has(m.g)) return;
+    groups.add(m.g);
+    used.push(m);
+    m.eff.forEach(apply);
+  });
+  const q = clamp(w.quality, 0, 30);
+  const physMul = 1 + (lphys + q) / 100;
+  const ph = add.phys || [0, 0];
+  const dmg = { phys: [Math.round((b.ph[0] + ph[0]) * physMul), Math.round((b.ph[1] + ph[1]) * physMul)] };
+  CONV_TARGETS.forEach(t => { if (add[t]) dmg[t] = [Math.round(add[t][0]), Math.round(add[t][1])]; });
+  return { base: b, dmg, aps: b.aps * (1 + las / 100), crit: b.cc * (1 + lcc / 100), g, gaddTypes, used };
+}
+// The weapon the calculation uses: built from a base, or typed in by hand.
+function weaponOf(s, rec, over) {
+  const w = s.weapon;
+  if (WDATA && w.mode === 'build') {
+    const cw = computeWeapon(w, over && over.base ? WBASE[over.base] : null);
+    if (cw) return { built: cw, avg: t => (cw.dmg[t] ? (cw.dmg[t][0] + cw.dmg[t][1]) / 2 : 0),
+      has: t => !!cw.dmg[t] && cw.dmg[t][1] > 0, aps: cw.aps, crit: cw.crit, g: cw.g, gaddTypes: cw.gaddTypes };
+  }
+  const avg = d => (d.on ? (Math.max(0, d.min) + Math.max(0, d.max)) / 2 : 0);
+  return { built: null, avg: t => avg(s.dmg[t]), has: t => s.dmg[t].on, aps: Math.max(0, s.aps), crit: Math.max(0, s.weaponCrit), g: {}, gaddTypes: [] };
+}
+function useWeaponGlobals(R, W) {
+  R.weapon = W.built;
+  R.wg = Object.assign({}, W.g);
+  W.gaddTypes.forEach(t => { if (!R.flatTypes.includes(t)) R.flatTypes.push(t); });
+}
+
+/* ---------- state + storage ---------- */
+function defaultSkill() {
+  if (DATA && SKILL_BY_ID.Fireball) {
+    return mkSkill({ src: 'pob', pobId: 'Fireball', name: 'Fireball', level: 20, quality: 20, ailments: { ignite: true },
+      dmg: { phys: { on: true, min: 100, max: 200 } } });
+  }
+  return mkSkill(Object.assign({ src: 'custom', template: 'custom-spell' }, TEMPLATES[0].skill));
+}
+let state = { skill: defaultSkill(), stats: Object.assign({}, DEFAULT_STATS), saved: [] };
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o && o.skill) state.skill = mkSkill(o.skill);
+    if (o && o.stats) state.stats = cleanStats(o.stats);
+    if (o && Array.isArray(o.saved)) {
+      state.saved = o.saved.filter(x => x && typeof x.name === 'string' && x.skill)
+        .map(x => ({ name: x.name.slice(0, 60), skill: mkSkill(x.skill), stats: cleanStats(x.stats) }));
+    }
+  } catch (e) { /* storage unavailable or corrupt: keep defaults */ }
+}
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); }
+window.addEventListener('pagehide', save);
+
+const getStat = k => (state.stats[k] !== undefined ? state.stats[k] : (DEFAULT_STATS[k] || 0));
+const setStat = (k, v) => { state.stats[k] = v; };
+
+/* ---------- reading a PoB skill at a level ---------- */
+function nearestLevel(rec, level) {
+  if (rec.lv.includes(level)) return level;
+  let best = rec.lv[0];
+  rec.lv.forEach(l => { if (Math.abs(l - level) < Math.abs(best - level)) best = l; });
+  return best;
+}
+// All the skill's numbers at one level, with quality applied.
+function pobLevel(rec, level, quality) {
+  const lvl = nearestLevel(rec, level);
+  const i = rec.lv.indexOf(lvl);
+  const o = Object.assign({}, rec.c || {});
+  const v = rec.v || {};
+  for (const k of Object.keys(v)) { const x = v[k][i]; if (x !== null && x !== undefined) o[k] = x; }
+  o.level = lvl;
+  o.qualityAdds = {};
+  if (rec.q && rec.src !== 'item') {
+    const q = clamp(quality || 0, 0, 23);
+    for (const k of Object.keys(rec.q)) {
+      const add = Math.floor(rec.q[k] * q + 1e-9);
+      if (add) { o[k] = (o[k] || 0) + add; o.qualityAdds[k] = add; }
+    }
+  }
+  return o;
+}
+function defaultLevel(rec) {
+  if (rec.src === 'item') return rec.items && rec.items.length ? nearestLevel(rec, rec.items[0].l) : rec.lv[rec.lv.length - 1];
+  return nearestLevel(rec, 20);
+}
+
+/* ---------- resolve the skill into one shape for the calculation ---------- */
+// Everything calc() needs that does not depend on the scaling stats.
+function resolve(s, over) {
+  over = over || {};
+  const R = {
+    src: s.src, name: s.name || 'Unnamed skill', enemy: s.enemy, tags: new Set(),
+    hitsPerUse: Math.max(0, s.hitsPerUse),
+    base: { phys: 0, light: 0, cold: 0, fire: 0, chaos: 0 }, // hit damage before added flat damage
+    flatTypes: [], eff: 1,
+    crit: { base: 0, inc: 0, multi: 0 },
+    rate: { mode: 'cast', base: 0, cap: Infinity },
+    speedInc: 0, speedMore: 1,
+    more: { all: 1, hit: 1, ail: 1, ignite: 1, bleed: 1, poison: 1 },
+    skillInc: 0,
+    chance: { ignite: 0, bleed: 0, poison: 0 },
+    skillConv: {}, skillExtra: {},
+    userConvTo: s.convTo, userConvPct: clamp(s.convPct, 0, 100),
+    dots: [],
+    resDmg: [], // damage from a share of maximum mana, life or energy shield: { res, t, pct, added }
+    spellToAtk: 0, clusters: 0, projToClusters: false, clusterShare: clamp(s.clusterShare, 0, 100) / 100,
+    wg: {}, weapon: null // global stats from the built weapon, added on top of the sliders
+  };
+  const avg = d => (d.on ? (Math.max(0, d.min) + Math.max(0, d.max)) / 2 : 0);
+  const rec = s.src === 'pob' ? SKILL_BY_ID[s.pobId] : null;
+
+  if (rec) {
+    const L = pobLevel(rec, over.level !== undefined ? over.level : s.level, over.quality !== undefined ? over.quality : s.quality);
+    R.rec = rec; R.L = L; R.kind = rec.k;
+    rec.tags.forEach(t => R.tags.add(t));
+    const per = L.perLevel ? Math.max(1, s.charLevel) : 1;
+    R.per = per;
+    R.skillHit = {};
+    TYPES.forEach(t => { const p = L['h.' + t]; if (p && (p[0] > 0 || p[1] > 0)) R.skillHit[t] = [p[0] * per, p[1] * per]; });
+    const skillAvg = t => (R.skillHit[t] ? (R.skillHit[t][0] + R.skillHit[t][1]) / 2 : 0);
+    R.eff = (L.eff !== undefined ? L.eff : (L.bm !== undefined ? L.bm : 100)) / 100;
+
+    if (R.kind === 'attack') {
+      R.bm = (L.bm !== undefined ? L.bm : 100) / 100;
+      R.ownAttackTime = !!L.at;
+      const W = R.ownAttackTime ? null : weaponOf(s, rec, over.weapon);
+      TYPES.forEach(t => {
+        const weapon = R.ownAttackTime ? 0 : W.avg(t);
+        R.base[t] = weapon * R.bm + skillAvg(t) * R.eff;
+        if ((!R.ownAttackTime && W.has(t)) || R.skillHit[t]) R.flatTypes.push(t);
+      });
+      if (R.ownAttackTime) {
+        R.rate = { mode: 'attack', base: 1000 / L.at, cap: Infinity };
+        R.crit.base = L.crit || 0;
+      } else {
+        R.rate = { mode: 'attack', base: W.aps * Math.max(0, 1 + (L.asm || 0) / 100), cap: Infinity };
+        R.crit.base = W.crit;
+        useWeaponGlobals(R, W);
+      }
+    } else if (R.kind === 'spell') {
+      TYPES.forEach(t => { R.base[t] = skillAvg(t); if (R.skillHit[t]) R.flatTypes.push(t); });
+      R.crit.base = L.crit || 0;
+      R.rate = { mode: 'cast', base: rec.ct > 0 ? 1 / rec.ct : 0, cap: Infinity };
+    }
+    R.crit.base += L.critBase || 0;
+    R.crit.inc = L.critInc || 0;
+    R.crit.multi = L.critMulti || 0;
+    if (L.cd > 0) R.rate.cap = 1 / L.cd;
+    if (R.kind !== 'dot' && (R.tags.has('triggered') || (R.kind === 'spell' && !(rec.ct > 0)))) {
+      const auto = L.cd > 0 ? 1 / L.cd : 1;
+      R.rate = { mode: 'fixed', base: s.trigRate > 0 ? s.trigRate : auto, cap: L.cd > 0 ? 1 / L.cd : Infinity, auto };
+    }
+    const df = rec.dotFlags || [];
+    TYPES.forEach(t => {
+      const v = L['d.' + t];
+      if (v > 0) R.dots.push({ t, dps: v * per, spell: df.includes('spell'), attack: df.includes('attack'), area: df.includes('area'), proj: df.includes('projectile') });
+    });
+    R.more.all = Math.max(0, 1 + (L.more || 0) / 100);
+    R.more.hit = Math.max(0, 1 + (L.moreHit || 0) / 100) * Math.max(0, 1 + (L.moreHitArea || 0) / 100);
+    R.more.ail = Math.max(0, 1 + (L.moreAil || 0) / 100);
+    R.more.ignite = Math.max(0, 1 + (L.moreIgnite || 0) / 100);
+    R.more.bleed = Math.max(0, 1 + (L.moreBleed || 0) / 100);
+    R.more.poison = Math.max(0, 1 + (L.morePoison || 0) / 100);
+    R.skillInc = L.inc || 0;
+    R.speedInc = L.speedInc || 0;
+    R.speedMore = Math.max(0, 1 + (L.speedMore || 0) / 100);
+    R.chance = { ignite: L.chIgnite || 0, bleed: L.chBleed || 0, poison: L.chPoison || 0 };
+    CONV_TARGETS.forEach(t => {
+      if (L['cv.' + t]) R.skillConv[t] = L['cv.' + t];
+      if (L['gx.' + t]) R.skillExtra[t] = L['gx.' + t];
+    });
+    ['mana', 'life', 'es'].forEach(res => TYPES.forEach(t => {
+      if (L['pa.' + res + '.' + t]) R.resDmg.push({ res, t, pct: L['pa.' + res + '.' + t], added: true });
+      if (L['pb.' + res + '.' + t]) R.resDmg.push({ res, t, pct: L['pb.' + res + '.' + t], added: false });
+    }));
+    if (R.kind !== 'dot') R.resDmg.forEach(x => { if (!R.flatTypes.includes(x.t)) R.flatTypes.push(x.t); });
+    R.flatTypes = TYPES.filter(t => R.flatTypes.includes(t));
+    R.spellToAtk = R.kind === 'attack' ? (L.spellToAtk || 0) : 0;
+    R.clusters = L.clusters || 0;
+    R.projToClusters = !!L.projToClusters;
+  } else {
+    R.kind = s.kind;
+    if (s.kind === 'dot') {
+      R.dots.push({ t: s.dotType, dps: Math.max(0, s.dotBase), spell: s.dotIsSpell, area: false, proj: false });
+      if (s.dotIsSpell) R.tags.add('spell');
+    } else {
+      const atk = s.kind === 'attack';
+      R.tags.add(atk ? 'attack' : 'spell');
+      R.eff = Math.max(0, atk ? s.attackDmg : s.spellEff) / 100;
+      const W = atk ? weaponOf(s, null, over.weapon) : null;
+      TYPES.forEach(t => {
+        R.base[t] = atk ? W.avg(t) * R.eff : avg(s.dmg[t]);
+        if (atk ? W.has(t) : s.dmg[t].on) R.flatTypes.push(t);
+      });
+      R.crit.base = Math.max(0, atk ? W.crit : s.spellCrit);
+      R.rate = atk ? { mode: 'attack', base: W.aps, cap: Infinity }
+                   : { mode: 'cast', base: s.castTime > 0 ? 1 / s.castTime : 0, cap: Infinity };
+      if (atk) { useWeaponGlobals(R, W); R.flatTypes = TYPES.filter(t => R.flatTypes.includes(t)); }
+    }
+  }
+
+  // Damage types the hit ends up dealing, after conversion and "gained as extra"
+  R.hasPhys = R.kind !== 'dot' && R.flatTypes.includes('phys');
+  const hitTypes = new Set(R.flatTypes);
+  if (R.hasPhys) {
+    hitTypes.add(R.userConvTo);
+    Object.keys(R.skillConv).forEach(t => hitTypes.add(t));
+    Object.keys(R.skillExtra).forEach(t => hitTypes.add(t));
+  }
+  R.hitTypes = R.kind === 'dot' ? [] : TYPES.filter(t => hitTypes.has(t));
+
+  // Damaging ailments the skill can cause and the ones switched on
+  const hit = R.kind !== 'dot';
+  R.ailAvail = {
+    ignite: hit && R.hitTypes.includes('fire'),
+    bleed: R.kind === 'attack' && R.hasPhys,
+    poison: hit && (R.hitTypes.includes('phys') || R.hitTypes.includes('chaos'))
+  };
+  R.ails = Object.keys(AIL).filter(a => R.ailAvail[a] && s.ailments[a]);
+  R.isSpell = R.tags.has('spell');
+  return R;
+}
+
+/* ---------- the calculation ---------- */
+function calc(R, g0) {
+  const g = k => g0(k) + (R.wg[k] || 0);
+  const out = { total: 0, hit: 0, ignite: 0, bleed: 0, poison: 0, dot: 0,
+                byType: { phys: 0, light: 0, cold: 0, fire: 0, chaos: 0 }, info: { ail: {}, dots: [] } };
+  const more = (1 + g('moreAll') / 100) * R.more.all;
+  const dotMore = more * (1 + g('moreDot') / 100);
+  const taken = t => Math.max(0, 1 + (g('shock') + (t === 'chaos' ? 6 * g('wither') * Math.max(0, 1 + g('witherEffect') / 100) : 0)) / 100);
+  const resM = (t, isHit) => {
+    if (t === 'phys') return isHit ? 1 - clamp(R.enemy.physDR, 0, 100) / 100 : 1;
+    let r = t === 'chaos' ? R.enemy.chaosRes - g('chaosResReduction') : R.enemy.eleRes - g('resReduction');
+    r = Math.max(-200, r);
+    if (isHit && ELEM.has(t)) r -= g('penetration');
+    return Math.max(0, 1 - r / 100);
+  };
+  const typeInc = t => g('inc_' + t) + (ELEM.has(t) ? g('incElemental') : 0);
+
+  // Skill damage over time (from the skill itself, not from ailments)
+  R.dots.forEach(d => {
+    let inc = g('incDamage') + typeInc(d.t) + g('incDot') + R.skillInc;
+    if (d.spell) inc += g('incSpell');
+    if (d.attack) inc += g('incAttack');
+    if (d.area && R.tags.has('area')) inc += g('incArea');
+    if (d.proj && R.tags.has('projectile')) inc += g('incProjectile');
+    if (R.tags.has('melee')) inc += g('incMelee');
+    const mult = 1 + (g('dotMulti') + g('dotMulti_' + d.t)) / 100;
+    const res = resM(d.t, false), tk = taken(d.t);
+    const v = d.dps * Math.max(0, 1 + inc / 100) * dotMore * mult * res * tk;
+    out.dot += v;
+    out.byType[d.t] += v;
+    out.info.dots.push({ t: d.t, base: d.dps, inc, more: dotMore, mult, res, taken: tk, v });
+  });
+
+  if (R.kind === 'dot') { out.total = out.dot; return out; }
+
+  const atk = R.kind === 'attack';
+  const base = {};
+  TYPES.forEach(t => {
+    base[t] = R.base[t] + (R.flatTypes.includes(t) ? Math.max(0, g('flat_' + t)) : 0) * R.eff;
+  });
+  R.resDmg.forEach(x => {
+    const v = Math.max(0, g(RES_STAT[x.res])) * x.pct / 100;
+    base[x.t] += x.added ? v * R.eff : v;
+  });
+
+  // Conversion: the skill's own conversion first, then conversion from gear up to 100%
+  const conv = { light: 0, cold: 0, fire: 0, chaos: 0 };
+  let skillConv = 0;
+  CONV_TARGETS.forEach(t => { conv[t] = Math.max(0, R.skillConv[t] || 0); skillConv += conv[t]; });
+  if (skillConv > 100) { CONV_TARGETS.forEach(t => { conv[t] *= 100 / skillConv; }); skillConv = 100; }
+  const userConv = R.hasPhys ? Math.min(R.userConvPct, 100 - skillConv) : 0;
+  conv[R.userConvTo] += userConv;
+  const totalConv = skillConv + userConv;
+  const parts = [{ tags: ['phys'], amt: base.phys * (1 - totalConv / 100) }];
+  CONV_TARGETS.forEach(t => {
+    const extra = (R.skillExtra[t] || 0) + (R.hasPhys && t === R.userConvTo ? Math.max(0, g('gainExtra')) : 0);
+    const p = conv[t] + extra;
+    if (p > 0) parts.push({ tags: ['phys', t], amt: base.phys * p / 100 });
+  });
+  CONV_TARGETS.forEach(t => parts.push({ tags: [t], amt: base[t] }));
+
+  const srcInc = atk ? g('incAttack') + g('incSpell') * R.spellToAtk / 100 : g('incSpell');
+  const tagInc = (R.tags.has('area') ? g('incArea') : 0) + (R.tags.has('projectile') ? g('incProjectile') : 0) +
+                 (R.tags.has('melee') ? g('incMelee') : 0);
+  const cc = clamp(R.crit.base * (1 + (g('incCrit') + R.crit.inc) / 100), 0, 100) / 100;
+  const cm = Math.max(1, (150 + g('critMulti') + R.crit.multi) / 100);
+  const critF = 1 + cc * (cm - 1);
+  const speedInc = (atk ? g('incAttackSpeed') : g('incCastSpeed')) + R.speedInc;
+  let uses = R.rate.base;
+  if (R.rate.mode !== 'fixed') uses *= Math.max(0, 1 + speedInc / 100) * R.speedMore;
+  uses = Math.min(uses, R.rate.cap);
+  const hitCh = atk ? clamp(g('hitChance'), 0, 100) / 100 : 1;
+  const clusters = R.clusters + (R.projToClusters ? Math.max(0, Math.floor(g('addProj'))) : 0);
+  const hitsPerUse = R.hitsPerUse + clusters * R.clusterShare;
+  const hps = uses * hitsPerUse * hitCh;
+
+  let perHit = 0;
+  parts.forEach(pt => {
+    pt.fin = pt.tags[pt.tags.length - 1];
+    if (pt.amt <= 0) { pt.hit = 0; return; }
+    let inc = g('incDamage') + srcInc + tagInc + R.skillInc;
+    new Set(pt.tags).forEach(t => { inc += g('inc_' + t); });
+    if (pt.tags.some(t => ELEM.has(t))) inc += g('incElemental');
+    pt.inc = inc;
+    pt.res = resM(pt.fin, true);
+    pt.taken = taken(pt.fin);
+    pt.hit = pt.amt * Math.max(0, 1 + inc / 100) * more * R.more.hit * critF * pt.res * pt.taken;
+    perHit += pt.hit;
+    out.byType[pt.fin] += pt.hit * hps;
+  });
+  out.hit = perHit * hps;
+  out.info.hit = { perHit, hps, uses, cc, cm, critF, hitCh, more: more * R.more.hit, parts, clusters, hitsPerUse };
+
+  // Ailments use the hit's base damage after conversion, before increases.
+  // Spell, attack, area, projectile and melee modifiers don't apply to them.
+  const ailBase = { fire: 0, phys: 0, chaos: 0 };
+  parts.forEach(pt => { if (pt.amt > 0 && ailBase[pt.fin] !== undefined) ailBase[pt.fin] += pt.amt; });
+  const durM = Math.max(0, 1 + g('incDuration') / 100);
+  R.ails.forEach(a => {
+    const A = AIL[a];
+    const t = A.type;
+    const b = a === 'poison' ? ailBase.phys + ailBase.chaos : ailBase[t];
+    const chance = clamp(g('chance' + cap(a)) + R.chance[a], 0, 100) / 100;
+    const applyCh = a === 'ignite' ? cc + (1 - cc) * chance : chance;
+    const rate = hps * applyCh;
+    const dur = A.dur * durM;
+    const inc = g('incDamage') + typeInc(t) + g('incDot') + g('inc' + cap(a)) + R.skillInc;
+    const mult = 1 + (g('dotMulti') + g('dotMulti_' + t)) / 100;
+    const res = resM(t, false);
+    const tk = taken(t);
+    const am = dotMore * R.more.ail * R.more[a];
+    const one = b * A.pct * Math.max(0, 1 + inc / 100) * am * mult * res * tk;
+    const factor = a === 'poison' ? rate * dur : Math.min(1, rate * dur);
+    const v = one * factor;
+    out[a] = v;
+    out.byType[t] += v;
+    out.info.ail[a] = { base: b, pct: A.pct, inc, more: am, mult, res, taken: tk, rate, dur, factor, one, applyCh };
+  });
+
+  out.total = out.hit + out.ignite + out.bleed + out.poison + out.dot;
+  return out;
+}
+
+/* ---------- stat definitions (dynamic per skill) ---------- */
+function statDefs(R, s) {
+  const D = [];
+  const hit = R.kind !== 'dot';
+  const atk = R.kind === 'attack';
+  const types = R.hitTypes;
+  const ails = R.ails;
+  const dotish = R.dots.length > 0 || ails.length > 0;
+  const dotTypes = [];
+  R.dots.forEach(d => { if (!dotTypes.includes(d.t)) dotTypes.push(d.t); });
+  ails.forEach(a => { if (!dotTypes.includes(AIL[a].type)) dotTypes.push(AIL[a].type); });
+  const allTypes = TYPES.filter(t => types.includes(t) || dotTypes.includes(t));
+  const elem = allTypes.some(t => ELEM.has(t));
+  const hitElem = types.some(t => ELEM.has(t));
+  const hasChaos = allTypes.includes('chaos');
+  const add = o => D.push(Object.assign({ min: 0, step: 1, unit: '%', hard: 100000, bench: 20 }, o));
+
+  let G = 'Added flat damage';
+  if (hit) {
+    R.flatTypes.forEach(t => add({
+      key: 'flat_' + t, group: G, label: 'Added ' + NAME[t] + ' damage (average per hit)', max: 400, unit: '',
+      bench: 20, benchLabel: '+20 avg', hint: 'scaled by ' + Math.round(R.eff * 100) + '% effectiveness'
+    }));
+    if (R.hasPhys) add({ key: 'gainExtra', group: G, label: 'Physical damage gained as extra ' + NAME[s.convTo], max: 100, bench: 10, hint: 'counts as both types' });
+  }
+
+  const resUsed = [];
+  R.resDmg.forEach(x => { if (!resUsed.includes(x.res)) resUsed.push(x.res); });
+  if (hit && resUsed.length) {
+    G = 'Damage from your character';
+    resUsed.forEach(res => add({ key: RES_STAT[res], group: G, label: cap(RES_NAME[res]), unit: '', max: res === 'mana' ? 8000 : 12000, step: 10,
+      bench: res === 'mana' ? 200 : 300, benchLabel: '+' + (res === 'mana' ? 200 : 300),
+      hint: R.resDmg.filter(x => x.res === res).map(x => x.pct + '% as ' + (x.added ? 'added ' : 'base ') + NAME[x.t].toLowerCase()).join(', ') }));
+  }
+  if (hit && R.projToClusters) add({ key: 'addProj', group: 'Number of hits', label: 'Additional projectiles', unit: '', max: 10, hard: 20,
+    bench: 1, benchLabel: '+1', hint: 'each adds a cluster explosion' });
+
+  G = 'Increased damage';
+  add({ key: 'incDamage', group: G, label: 'Increased damage (generic)', max: 400 });
+  const spellDot = R.dots.some(d => d.spell);
+  if ((hit && R.kind === 'spell') || spellDot || R.spellToAtk) add({ key: 'incSpell', group: G, label: 'Increased spell damage', max: 400,
+    hint: R.spellToAtk ? 'applies to this attack at ' + R.spellToAtk + '%' : ails.length ? 'not ailments' : null });
+  if (atk) add({ key: 'incAttack', group: G, label: 'Increased attack damage', max: 400, hint: ails.length ? 'not ailments' : null });
+  if (R.tags.has('area') && (hit || R.dots.some(d => d.area))) add({ key: 'incArea', group: G, label: 'Increased area damage', max: 300 });
+  if (R.tags.has('projectile') && (hit || R.dots.some(d => d.proj))) add({ key: 'incProjectile', group: G, label: 'Increased projectile damage', max: 300 });
+  if (R.tags.has('melee')) add({ key: 'incMelee', group: G, label: 'Increased melee damage', max: 300 });
+  allTypes.forEach(t => add({ key: 'inc_' + t, group: G, label: 'Increased ' + NAME[t] + ' damage', max: 400,
+    hint: (!types.includes(t)) ? (R.dots.some(d => d.t === t) ? 'scales the skill\'s damage over time' : 'scales ' + ails.filter(a => AIL[a].type === t || (a === 'poison' && t === 'chaos')).join(', ')) : null }));
+  if (elem) add({ key: 'incElemental', group: G, label: 'Increased elemental damage', max: 400 });
+  if (dotish) add({ key: 'incDot', group: G, label: 'Increased damage over time', max: 400 });
+  ails.forEach(a => add({ key: 'inc' + cap(a), group: G, label: 'Increased ' + AIL[a].name.toLowerCase() + ' damage', max: 400 }));
+
+  G = 'More multipliers';
+  add({ key: 'moreAll', group: G, label: 'More damage (all "more" sources combined)', max: 400, more: true, bench: 20, hint: 'e.g. 3 supports at 20% = 73' });
+  if (dotish) add({ key: 'moreDot', group: G, label: hit ? 'More damage over time and ailment damage (combined)' : 'More damage over time (combined)', max: 200, more: true, bench: 20 });
+
+  if (hit) {
+    G = 'Speed';
+    if (R.rate.mode !== 'fixed') {
+      if (atk) add({ key: 'incAttackSpeed', group: G, label: 'Increased attack speed', max: 150, bench: 10 });
+      else add({ key: 'incCastSpeed', group: G, label: 'Increased cast speed', max: 150, bench: 10 });
+    }
+
+    G = atk ? 'Critical strikes and accuracy' : 'Critical strikes';
+    add({ key: 'incCrit', group: G, label: 'Increased critical strike chance', max: 500, step: 5, bench: 50 });
+    add({ key: 'critMulti', group: G, label: '+% critical strike multiplier', max: 400, bench: 20, hint: 'base 150%' });
+    if (atk) add({ key: 'hitChance', group: G, label: 'Chance to hit', max: 100, hard: 100, bench: 5 });
+  }
+
+  if (dotish) {
+    G = 'Damage over time multiplier';
+    add({ key: 'dotMulti', group: G, label: '+% damage over time multiplier', max: 150, bench: 10 });
+    dotTypes.forEach(t => add({ key: 'dotMulti_' + t, group: G, label: '+% ' + NAME[t] + ' damage over time multiplier', max: 150, bench: 10 }));
+  }
+
+  if (ails.length) {
+    G = 'Ailment application';
+    ails.forEach(a => add({ key: 'chance' + cap(a), group: G, label: 'Chance to ' + (a === 'bleed' ? 'cause bleeding' : a), max: 100, hard: 100, bench: 10,
+      hint: [R.chance[a] ? '+' + R.chance[a] + '% from the skill' : null, a === 'ignite' ? 'crits always ignite' : null].filter(Boolean).join(', ') || null }));
+    add({ key: 'incDuration', group: G, label: 'Increased ailment duration', max: 200, bench: 20,
+      hint: ails.includes('poison') ? 'more poison stacks' : 'only helps uptime' });
+  }
+
+  G = 'Enemy debuffs';
+  if (elem) add({ key: 'resReduction', group: G, label: 'Enemy elemental resistance reduction', max: 60, bench: 10, hint: 'curses, exposure' });
+  if (hit && hitElem) add({ key: 'penetration', group: G, label: 'Elemental penetration', max: 60, bench: 10, hint: 'hits only' });
+  if (hasChaos) add({ key: 'chaosResReduction', group: G, label: 'Enemy chaos resistance reduction', max: 60, bench: 10 });
+  add({ key: 'shock', group: G, label: 'Shock / increased damage taken', max: 60, hard: 300, bench: 10, hint: 'assumed always applied' });
+  if (hasChaos) add({ key: 'wither', group: G, label: 'Wither stacks', max: 15, hard: 15, unit: '', bench: 5, benchLabel: '+5 stacks', hint: '+6% chaos damage taken each' });
+  // Only shown and ranked while there are wither stacks (see update()).
+  if (hasChaos) add({ key: 'witherEffect', group: G, label: 'Increased effect of Withered', max: 100, hard: 500, bench: 20,
+    hint: 'scales the 6% per stack; few sources' });
+
+  D.forEach(d => {
+    const w = R.wg[d.key];
+    if (w) d.hint = (d.hint ? d.hint + '; ' : '') + '+' + round2(w) + (d.unit || '') + ' from weapon';
+  });
+  D.forEach(d => { if (!d.benchLabel) d.benchLabel = d.more ? '+' + d.bench + '% more' : '+' + d.bench + d.unit; });
+  return D;
+}
+function bumpVal(d, v) {
+  if (d.more) return ((1 + v / 100) * (1 + d.bench / 100) - 1) * 100;
+  return Math.min(d.hard, v + d.bench);
+}
+
+/* ---------- rendering: skill panel ---------- */
+function field(label, input, hint) {
+  return h('label', { class: 'field' }, h('span', { class: 'flabel', text: label }), input, hint ? h('span', { class: 'fhint', text: hint }) : null);
+}
+function numInput(get, set, o) {
+  o = o || {};
+  const el = h('input', { type: 'number', inputmode: 'decimal', min: o.min, max: o.max, step: o.step || 'any', value: get(),
+    placeholder: o.placeholder, 'aria-label': o.aria });
+  el.addEventListener('input', () => {
+    const x = parseFloat(el.value);
+    if (!Number.isFinite(x)) return;
+    set(clamp(x, o.min != null ? o.min : -Infinity, o.max != null ? o.max : Infinity));
+    update(o.structural);
+  });
+  el.addEventListener('change', () => { el.value = o.showBlank && !get() ? '' : get(); });
+  if (o.showBlank && !get()) el.value = '';
+  return el;
+}
+function numField(label, obj, key, o) {
+  o = Object.assign({ aria: label }, o || {});
+  return field(label, numInput(() => obj[key], v => { obj[key] = v; }, o), o.hint);
+}
+function seg(opts, cur, on, aria) {
+  return h('div', { class: 'seg', role: 'group', 'aria-label': aria },
+    opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(v === cur), onclick: () => on(v) }, l)));
+}
+
+function pickSkill(rec) {
+  const s = state.skill;
+  s.src = 'pob';
+  s.pobId = rec.id;
+  s.name = rec.n;
+  s.level = defaultLevel(rec);
+  s.quality = rec.src === 'item' ? 0 : 20;
+  s.trigRate = 0;
+  const ownConv = CONV_TARGETS.find(t => rec.c && rec.c['cv.' + t]);
+  if (ownConv) s.convTo = ownConv;
+  if (rec.k === 'attack' && !TYPES.some(t => s.dmg[t].on && s.dmg[t].max > 0)) {
+    TYPES.forEach(t => { s.dmg[t].on = false; });
+    s.dmg.phys = { on: true, min: 100, max: 200 };
+  }
+  if (rec.k === 'attack' && WDATA) ensureWeapon(s, rec, false);
+  const L = pobLevel(rec, s.level, s.quality);
+  s.ailments = { ignite: (L.chIgnite || 0) > 0, bleed: (L.chBleed || 0) > 0, poison: (L.chPoison || 0) > 0 };
+  update(true);
+}
+
+function itemText(rec) { return rec.items ? rec.items.map(i => i.n + ' ' + i.b).join(' ') : ''; }
+
+function skillPicker() {
+  const wrap = h('div', { class: 'picker' });
+  const input = h('input', { type: 'search', id: 'skillSearch', autocomplete: 'off', spellcheck: 'false',
+    placeholder: 'Search a skill or unique item, e.g. Fireball or Saresh', 'aria-describedby': 'pickHint' });
+  const list = h('ul', { class: 'picklist', 'aria-label': 'Matching skills', hidden: true });
+  const close = () => { list.hidden = true; };
+  function results() {
+    const q = input.value.trim().toLowerCase();
+    if (!q) return [];
+    const words = q.split(/\s+/);
+    const m = DATA.skills.filter(x => {
+      const hay = (x.n + ' ' + SRC_LABEL[x.src] + ' ' + KIND_LABEL[x.k] + ' ' + x.tags.join(' ') + ' ' + itemText(x)).toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    m.sort((a, b) => {
+      const rank = x => (x.n.toLowerCase().startsWith(q) ? 0 : x.n.toLowerCase().includes(q) ? 1 : 2);
+      const as = rank(a), bs = rank(b);
+      return as - bs || a.n.localeCompare(b.n);
+    });
+    return m;
+  }
+  function show() {
+    const m = results();
+    list.textContent = '';
+    if (!input.value.trim()) { close(); return; }
+    if (!m.length) list.append(h('li', { class: 'none', text: 'No matching skills. Minion, aura and life-based skills are not included.' }));
+    m.slice(0, 40).forEach(rec => list.append(h('li', null, h('button', { type: 'button', onclick: () => pickSkill(rec) },
+      h('span', { class: 'pn', text: rec.n }),
+      h('span', { class: 'pm', text: (rec.items && rec.src === 'item' ? 'From ' + rec.items.map(i => i.n).join(', ') : SRC_LABEL[rec.src]) + ' · ' + KIND_LABEL[rec.k] + (rec.tags.includes('triggered') ? ' · triggered' : '') })))));
+    if (m.length > 40) list.append(h('li', { class: 'none', text: (m.length - 40) + ' more. Keep typing to narrow the list.' }));
+    list.hidden = false;
+  }
+  input.addEventListener('input', show);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { const b = list.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } }
+    else if (e.key === 'Enter') { const m = results(); if (m.length) { e.preventDefault(); pickSkill(m[0]); } }
+    else if (e.key === 'Escape') { input.value = ''; close(); }
+  });
+  list.addEventListener('keydown', e => {
+    const btns = Array.from(list.querySelectorAll('button'));
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && i < btns.length - 1) { e.preventDefault(); btns[i + 1].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? btns[i - 1] : input).focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); input.focus(); }
+  });
+  wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) setTimeout(() => { if (!wrap.contains(document.activeElement)) close(); }, 0); });
+  input.addEventListener('focus', () => { if (input.value.trim()) show(); });
+  wrap.append(field('Find a skill', input), list,
+    h('span', { class: 'fhint', id: 'pickHint', text: DATA.meta.count + ' damaging skills from Path of Building: gems, transfigured gems, Vaal gems and skills granted by items. You can also search by the name of the unique item that grants a skill.' }));
+  return wrap;
+}
+
+function weaponBlock(s, root) {
+  root.append(h('div', { class: 'sub-h', text: 'Weapon damage' }));
+  root.append(h('div', { class: 'block chips', role: 'group', 'aria-label': 'Weapon damage types' },
+    TYPES.map(t => h('button', { type: 'button', class: 'chip', style: '--c:var(--' + t + ')', 'aria-pressed': String(s.dmg[t].on),
+      onclick: () => {
+        if (s.dmg[t].on && TYPES.filter(x => s.dmg[x].on).length === 1) return;
+        s.dmg[t].on = !s.dmg[t].on;
+        update(true);
+      } }, NAME[t]))));
+  TYPES.filter(t => s.dmg[t].on).forEach(t => {
+    const d = s.dmg[t];
+    root.append(h('div', { class: 'dmgrow', style: '--c:var(--' + t + ')' },
+      h('span', { class: 't' }, h('i'), NAME[t]),
+      numInput(() => d.min, v => { d.min = v; }, { min: 0, aria: NAME[t] + ' minimum damage' }),
+      h('span', { class: 'dash', text: 'to' }),
+      numInput(() => d.max, v => { d.max = v; }, { min: 0, aria: NAME[t] + ' maximum damage' })));
+  });
+}
+
+// A mod's text with its numbers replaced by #, to name its group.
+const modShape = txt => txt.replace(/\(-?[\d.]+-[\d.]+\)|-?\d+(?:\.\d+)?/g, '#');
+const rangeTxt = r => (r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]);
+function modLabel(m, tier) {
+  return 'T' + tier + ': ' + m.txt.replace(/\((-?[\d.]+)-([\d.]+)\)/g, '$1–$2');
+}
+function affixSelect(s, w, base, kind, i) {
+  const list = w[kind];
+  const pool = modPool(base).filter(x => x.m.a === (kind === 'pre' ? 'P' : 'S'));
+  const taken = new Set();
+  list.forEach((id, j) => { if (j !== i && WMOD[id]) taken.add(WMOD[id].g); });
+  const groups = [];
+  const byG = {};
+  pool.forEach(x => {
+    if (!byG[x.m.g]) { byG[x.m.g] = []; groups.push(x.m.g); }
+    byG[x.m.g].push(x);
+  });
+  const sel = h('select', { 'aria-label': (kind === 'pre' ? 'Prefix ' : 'Suffix ') + (i + 1) },
+    h('option', { value: '', text: 'Empty or another mod' }),
+    groups.map(g => {
+      const xs = byG[g].slice().sort((a, b) => a.tier - b.tier);
+      return h('optgroup', { label: modShape(xs[0].m.txt) },
+        xs.map(x => h('option', { value: x.m.id, text: modLabel(x.m, x.tier), disabled: taken.has(g) })));
+    }));
+  sel.value = pool.some(x => x.m.id === list[i]) ? list[i] : '';
+  sel.addEventListener('change', () => { list[i] = sel.value; update(true); });
+  return sel;
+}
+function weaponSummary(cw) {
+  const parts = TYPES.filter(t => cw.dmg[t] && cw.dmg[t][1] > 0)
+    .map(t => h('span', { class: 'wdmg', style: '--c:var(--' + t + ')' }, h('i'), NAME[t] + ' ' + cw.dmg[t][0] + '–' + cw.dmg[t][1]));
+  const out = h('div', { class: 'wsum', 'aria-live': 'polite' },
+    h('div', { class: 'wline' }, parts),
+    h('div', { class: 'wline' }, round2(cw.aps) + ' attacks per second · ' + round2(cw.crit) + '% critical strike chance'));
+  const gl = Object.keys(cw.g).map(k => {
+    const d = { flat_phys: 'added physical', flat_light: 'added lightning', flat_cold: 'added cold', flat_fire: 'added fire', flat_chaos: 'added chaos' }[k];
+    return '+' + round2(cw.g[k]) + (d ? ' ' + d : STAT_SHORT[k] || ' ' + k);
+  });
+  if (gl.length) out.append(h('div', { class: 'fhint', text: 'Also adds to your stats, on top of the sliders: ' + gl.join(', ') + '.' }));
+  const other = cw.used.filter(m => m.other).map(m => m.other);
+  if (other.length) out.append(h('div', { class: 'fhint', text: 'Not counted: ' + other.join('; ') + '.' }));
+  return out;
+}
+// Weapon for an attack: built from a base and its affixes, or entered by hand.
+function weaponPanel(s, rec, R, root) {
+  const w = s.weapon;
+  root.append(h('div', { class: 'sub-h', text: 'Weapon' }));
+  if (WDATA) root.append(h('div', { class: 'block' },
+    seg([['build', 'Build from a base'], ['hand', 'Enter by hand']], w.mode, v => { w.mode = v; update(true); }, 'How to set the weapon'),
+    h('span', { class: 'fhint', style: 'display:block;margin-top:4px', text: w.mode === 'build'
+      ? 'Rare weapon, item level ' + WDATA.itemLevel + '. Use "Enter by hand" for a unique or crafted weapon.'
+      : 'Type in the numbers from your weapon\'s tooltip.' })));
+  if (!WDATA || w.mode === 'hand') {
+    weaponBlock(s, root);
+    root.append(h('div', { class: 'fields' },
+      numField('Weapon attacks per second', s, 'aps', { min: 0, step: 0.01 }),
+      numField('Weapon crit chance (%)', s, 'weaponCrit', { min: 0, max: 100, step: 0.1 })));
+    return;
+  }
+  ensureWeapon(s, rec, false);
+  const base = WBASE[w.base];
+  const types = weaponTypesFor(rec);
+  const typeSel = h('select', { 'aria-label': 'Weapon type' }, types.map(t => h('option', { value: t, text: t })));
+  typeSel.value = w.type;
+  typeSel.addEventListener('change', () => { w.type = typeSel.value; ensureWeapon(s, rec, true); update(true); });
+  const baseSel = h('select', { 'aria-label': 'Weapon base' },
+    basesOfType(w.type).slice().reverse().map(b => h('option', { value: b.n,
+      text: b.n + (b.top ? ' ★' : '') + ' · ' + b.ph[0] + '–' + b.ph[1] + ' phys, ' + b.aps + ' APS, ' + b.cc + '% crit, level ' + b.lvl })));
+  baseSel.value = w.base;
+  baseSel.addEventListener('change', () => {
+    const keep = { pre: w.pre.slice(), suf: w.suf.slice() };
+    w.base = baseSel.value;
+    // Keep chosen mods the new base can roll; fill the rest from the defaults.
+    const pool = new Set(modPool(WBASE[w.base]).map(x => x.m.id));
+    const d = defaultMods(WBASE[w.base]);
+    w.pre = keep.pre.map((id, i) => (!id || pool.has(id) ? id : d.pre[i]));
+    w.suf = keep.suf.map((id, i) => (!id || pool.has(id) ? id : d.suf[i]));
+    update(true);
+  });
+  const rollSel = h('select', { 'aria-label': 'Mod rolls' }, Object.keys(ROLL_LABEL).map(k => h('option', { value: k, text: ROLL_LABEL[k] })));
+  rollSel.value = w.roll;
+  rollSel.addEventListener('change', () => { w.roll = rollSel.value; update(true); });
+  root.append(h('div', { class: 'fields two' },
+    field('Weapon type', typeSel, rec && rec.wt ? 'Types this skill can use' : null),
+    field('Base', baseSel, '★ marks a top tier base'),
+    numField('Quality (%)', w, 'quality', { min: 0, max: 30, step: 1, hint: 'Increases physical damage' }),
+    field('Rolls within each tier', rollSel)));
+  if (base.impTxt) root.append(h('p', { class: 'fhint', style: 'margin:0 0 8px', text: 'Implicit: ' + base.impTxt }));
+  const col = (kind, title) => h('div', { class: 'affixcol' }, h('span', { class: 'flabel', text: title }),
+    [0, 1, 2].map(i => affixSelect(s, w, base, kind, i)));
+  root.append(h('div', { class: 'affixes' }, col('pre', 'Prefixes'), col('suf', 'Suffixes')));
+  root.append(h('div', { id: 'weaponSum' }));
+  root.append(h('div', { class: 'block' }, h('button', { type: 'button', class: 'btn', onclick: () => {
+    const d = defaultMods(base); w.pre = d.pre; w.suf = d.suf; w.roll = 'avg'; w.quality = 20; update(true);
+  } }, 'Reset affixes to the defaults')));
+}
+
+function conversionBlock(s, root, title) {
+  const toSel = h('select', { 'aria-label': 'Convert physical to' },
+    CONV_TARGETS.map(t => h('option', { value: t, text: NAME[t] })));
+  toSel.value = s.convTo;
+  toSel.addEventListener('change', () => { s.convTo = toSel.value; update(true); });
+  root.append(h('div', { class: 'sub-h', text: title }));
+  root.append(h('div', { class: 'convrow block' },
+    h('span', { text: 'Physical converts to' }), toSel, h('span', { text: 'at' }),
+    numInput(() => s.convPct, v => { s.convPct = v; }, { min: 0, max: 100, step: 1, aria: 'Conversion percent' }),
+    h('span', { text: '%' })));
+}
+
+function ailmentChips(s, R, root) {
+  root.append(h('div', { class: 'sub-h', text: 'Damaging ailments' }));
+  root.append(h('div', { class: 'block chips', role: 'group', 'aria-label': 'Ailments' },
+    Object.keys(AIL).map(a => h('button', { type: 'button', class: 'chip', style: '--c:var(--' + AIL[a].type + ')',
+      'aria-pressed': String(R.ailAvail[a] && s.ailments[a]), disabled: !R.ailAvail[a],
+      title: R.ailAvail[a] ? '' : (a === 'ignite' ? 'Needs fire damage' : a === 'bleed' ? 'Needs an attack with physical damage' : 'Needs physical or chaos damage'),
+      onclick: () => { s.ailments[a] = !s.ailments[a]; update(true); } }, AIL[a].name))));
+}
+
+function targetBlock(s, R, root) {
+  root.append(h('div', { class: 'sub-h', text: 'Target' }));
+  root.append(h('div', { class: 'fields' },
+    numField('Enemy elemental resistance (%)', s.enemy, 'eleRes', { min: -200, max: 90, step: 1, hint: 'Map bosses ~40, pinnacle ~50' }),
+    numField('Enemy chaos resistance (%)', s.enemy, 'chaosRes', { min: -200, max: 90, step: 1, hint: 'Map bosses ~25, pinnacle ~30' }),
+    R.hasPhys ? numField('Physical damage reduction (%)', s.enemy, 'physDR', { min: 0, max: 100, step: 1, hint: 'Armour, hits only' }) : null));
+}
+
+function renderSkill() {
+  const s = state.skill;
+  const root = $('#skillFields');
+  root.textContent = '';
+  const R = resolve(s);
+
+  const nameIn = h('input', { type: 'text', maxlength: '60', value: s.name });
+  nameIn.addEventListener('input', () => { s.name = nameIn.value; update(false); });
+
+  if (DATA) {
+    root.append(h('div', { class: 'block' }, h('span', { class: 'flabel', text: 'Where the skill comes from' }),
+      seg([['pob', 'Path of Building skill'], ['custom', 'Custom numbers']], s.src, v => {
+        if (s.src === v) return;
+        if (v === 'pob' && !SKILL_BY_ID[s.pobId]) s.pobId = 'Fireball';
+        if (v === 'pob' && SKILL_BY_ID[s.pobId]) { pickSkill(SKILL_BY_ID[s.pobId]); return; }
+        if (SKILL_BY_ID[s.pobId] && s.name === SKILL_BY_ID[s.pobId].n) s.name = 'My skill';
+        s.src = v;
+        update(true);
+      }, 'Skill source')));
+  } else {
+    root.append(h('p', { class: 'note warn', text: 'skills.js did not load, so only custom skills are available. Keep skills.js in the same folder as index.html.' }));
+  }
+
+  if (s.src === 'pob' && R.rec) {
+    const rec = R.rec;
+    root.append(skillPicker());
+    const lvlSel = h('select', { 'aria-label': 'Skill level', disabled: rec.lv.length < 2 },
+      rec.lv.map(l => h('option', { value: String(l), text: String(l) + (rec.src !== 'item' && l > 20 ? (l === 21 ? ' (corrupted)' : ' (gear or support levels)') : '') })));
+    lvlSel.value = String(R.L.level);
+    lvlSel.addEventListener('change', () => { s.level = +lvlSel.value; update(true); });
+    const row = [
+      field('Skill name (for saving)', nameIn),
+      field(rec.src === 'item' ? 'Skill level (set by the item)' : 'Gem level', lvlSel)
+    ];
+    if (rec.src !== 'item') row.push(numField('Quality (%)', s, 'quality', { min: 0, max: 23, step: 1, hint: rec.q ? 'Changes this skill\'s numbers' : rec.qnm ? 'Its quality bonus is not modelled' : 'No quality bonus' }));
+    if (R.L.perLevel) row.push(numField('Level for "per level" damage', s, 'charLevel', { min: 1, max: 100, step: 1, hint: 'Assumed to be your character level' }));
+    root.append(h('div', { class: 'fields' }, row));
+    root.append(h('div', { id: 'skillInfo', class: 'skillinfo' }));
+
+    if (R.kind === 'attack' && !R.ownAttackTime) weaponPanel(s, rec, R, root);
+    if (R.kind !== 'dot') {
+      const f = [numField(R.kind === 'attack' ? 'Hits per use on one target' : 'Hits per cast on one target', s, 'hitsPerUse',
+        { min: 0, step: 0.1, hint: R.clusters ? 'The main hit; cluster explosions are counted separately' : 'Projectiles, repeats, overlaps' })];
+      if (R.clusters) f.push(numField('Cluster explosions that hit the target (%)', s, 'clusterShare', { min: 0, max: 100, step: 5,
+        hint: 'Depends on the target\'s size. 100% if every cluster lands on it.' }));
+      if (R.rate.mode === 'fixed') f.push(numField('Triggers per second', s, 'trigRate', { min: 0, step: 0.05, showBlank: true,
+        placeholder: String(round2(R.rate.auto)), hint: R.rate.cap < Infinity ? 'Cooldown caps it at ' + round2(R.rate.cap) + ' per second. Blank uses the cap.' : 'Blank uses 1 per second.' }));
+      root.append(h('div', { class: 'fields' }, f));
+    }
+    if (R.hasPhys) conversionBlock(s, root, 'Physical conversion from your gear and tree');
+    if (R.kind !== 'dot') ailmentChips(s, R, root);
+    targetBlock(s, R, root);
+    return;
+  }
+
+  // Custom numbers
+  const tplSel = h('select', { 'aria-label': 'Start from template' },
+    h('option', { value: '', text: 'Choose a template…' }),
+    TEMPLATES.map(t => h('option', { value: t.id, text: t.label })));
+  tplSel.value = '';
+  tplSel.addEventListener('change', () => {
+    const t = TEMPLATES.find(x => x.id === tplSel.value);
+    if (!t) return;
+    const keepEnemy = Object.assign({}, state.skill.enemy);
+    state.skill = mkSkill(Object.assign({ src: 'custom', template: t.id }, t.skill, { enemy: keepEnemy }));
+    update(true);
+  });
+
+  root.append(h('div', { class: 'fields two' },
+    field('Skill name', nameIn),
+    field('Start from template', tplSel, 'Enter the numbers from your own gem and weapon.')));
+
+  root.append(h('div', { class: 'block' }, h('span', { class: 'flabel', text: 'Skill type' }),
+    seg([['spell', 'Spell hit'], ['attack', 'Attack hit'], ['dot', 'Damage over time']], s.kind, v => {
+      if (s.kind === v) return;
+      s.kind = v;
+      if (v !== 'dot' && !TYPES.some(t => s.dmg[t].on)) s.dmg.fire.on = true;
+      update(true);
+    }, 'Skill type')));
+
+  if (s.kind !== 'dot') {
+    const atk = s.kind === 'attack';
+    if (atk) weaponPanel(s, null, R, root);
+    else {
+      root.append(h('div', { class: 'sub-h', text: 'Gem base damage' }));
+      root.append(h('div', { class: 'block chips', role: 'group', 'aria-label': 'Damage types' },
+        TYPES.map(t => h('button', { type: 'button', class: 'chip', style: '--c:var(--' + t + ')', 'aria-pressed': String(s.dmg[t].on),
+          onclick: () => {
+            if (s.dmg[t].on && TYPES.filter(x => s.dmg[x].on).length === 1) return;
+            s.dmg[t].on = !s.dmg[t].on;
+            update(true);
+          } }, NAME[t]))));
+      TYPES.filter(t => s.dmg[t].on).forEach(t => {
+        const d = s.dmg[t];
+        root.append(h('div', { class: 'dmgrow', style: '--c:var(--' + t + ')' },
+          h('span', { class: 't' }, h('i'), NAME[t]),
+          numInput(() => d.min, v => { d.min = v; }, { min: 0, aria: NAME[t] + ' minimum damage' }),
+          h('span', { class: 'dash', text: 'to' }),
+          numInput(() => d.max, v => { d.max = v; }, { min: 0, aria: NAME[t] + ' maximum damage' })));
+      });
+    }
+    if (!atk) root.append(h('p', { class: 'fhint', style: 'margin:2px 0 12px', text: 'Turn on a type with 0 damage to compare added damage of that type.' }));
+
+    root.append(h('div', { class: 'fields' }, atk ? [
+      numField('Skill damage (% of base)', s, 'attackDmg', { min: 0, step: 1, hint: 'Damage effectiveness' }),
+      numField('Hits per use on one target', s, 'hitsPerUse', { min: 0, step: 0.1, hint: 'Projectiles, repeats, overlaps' })
+    ] : [
+      numField('Cast time (seconds)', s, 'castTime', { min: 0.05, step: 0.01 }),
+      numField('Base crit chance (%)', s, 'spellCrit', { min: 0, max: 100, step: 0.1 }),
+      numField('Damage effectiveness (%)', s, 'spellEff', { min: 0, step: 1, hint: 'Applies to added damage' }),
+      numField('Hits per cast on one target', s, 'hitsPerUse', { min: 0, step: 0.1, hint: 'Projectiles, repeats, overlaps' })
+    ]));
+
+    if (s.dmg.phys.on) conversionBlock(s, root, 'Conversion');
+    ailmentChips(s, R, root);
+  } else {
+    const typeSel = h('select', { 'aria-label': 'Damage type' }, TYPES.map(t => h('option', { value: t, text: NAME[t] })));
+    typeSel.value = s.dotType;
+    typeSel.addEventListener('change', () => { s.dotType = typeSel.value; update(true); });
+    const spellCb = h('input', { type: 'checkbox', checked: s.dotIsSpell });
+    spellCb.addEventListener('change', () => { s.dotIsSpell = spellCb.checked; update(true); });
+    root.append(h('div', { class: 'fields' },
+      field('Damage type', typeSel),
+      numField('Base damage per second', s, 'dotBase', { min: 0, step: 1, hint: 'From the gem tooltip' }),
+      h('label', { class: 'field', style: 'display:flex;gap:8px;align-items:center;padding-top:18px' }, spellCb, h('span', { text: 'Spell damage applies' }))));
+  }
+  targetBlock(s, R, root);
+}
+
+// The read-only summary of a Path of Building skill at its level and quality.
+function renderSkillInfo(R) {
+  const box = $('#skillInfo');
+  if (!box || !R.rec) return;
+  box.textContent = '';
+  const rec = R.rec, L = R.L;
+  const dl = h('dl', { class: 'kv' });
+  const row = (k, v) => { dl.append(h('dt', null, k)); dl.append(h('dd', null, v)); };
+  row('Source', SRC_LABEL[rec.src]);
+  if (rec.items) row(rec.src === 'item' ? 'Granted by' : 'Also granted by', rec.items.map(i => i.n + ' (' + i.b + ', level ' + i.l + ')').join('; '));
+  row('Type', KIND_LABEL[rec.k] + (R.rate.mode === 'fixed' ? ', triggered' : ''));
+  const tags = rec.tags.filter(t => t !== 'triggered' && t !== 'cooldown');
+  if (tags.length) row('Tags that matter here', tags.map(cap).join(', '));
+  Object.keys(R.skillHit).forEach(t => {
+    const p = R.skillHit[t];
+    const perTxt = L.perLevel ? ' (' + fmt(p[0] / R.per) + '–' + fmt(p[1] / R.per) + ' × level ' + R.per + ')' : '';
+    row((rec.k === 'attack' ? 'Skill adds ' : 'Base ') + NAME[t].toLowerCase(), fmtFull(p[0]) + '–' + fmtFull(p[1]) + perTxt);
+  });
+  R.dots.forEach(d => row(NAME[d.t] + ' damage over time', fmt(d.dps) + ' per second'));
+  if (rec.k === 'spell' && rec.ct > 0) row('Cast time', rec.ct + ' s');
+  if (rec.k === 'attack') {
+    row('Attack damage', Math.round(R.bm * 100) + '% of base');
+    if (R.ownAttackTime) row('Attack time', (L.at / 1000) + ' s (weapon not used)');
+    else if (L.asm) row('Attack speed', (100 + L.asm) + '% of base');
+  }
+  if (rec.k !== 'dot') row('Added damage effectiveness', Math.round(R.eff * 100) + '%');
+  if (rec.k !== 'dot') row('Crit chance', rec.k === 'attack' && !R.ownAttackTime
+    ? 'Weapon' + (L.critBase ? ' + ' + L.critBase + '%' : '')
+    : pct(R.crit.base));
+  if (L.cd) row('Cooldown', L.cd + ' s');
+  if (R.clusters) row('Cluster explosions per use', String(R.clusters) + (L.qualityAdds && L.qualityAdds.clusters ? ' (' + L.qualityAdds.clusters + ' from quality)' : '') +
+    (R.projToClusters ? ', +1 per additional projectile' : ''));
+  R.resDmg.forEach(x => row(x.added ? 'Adds ' + NAME[x.t].toLowerCase() : 'Base ' + NAME[x.t].toLowerCase(), x.pct + '% of ' + RES_NAME[x.res]));
+  if (R.spellToAtk) row('Spell damage modifiers', 'Apply to this attack at ' + R.spellToAtk + '%');
+  const conv = Object.keys(R.skillConv).map(t => R.skillConv[t] + '% to ' + NAME[t].toLowerCase());
+  if (conv.length) row('Converts physical', conv.join(', '));
+  const ex = Object.keys(R.skillExtra).map(t => R.skillExtra[t] + '% as extra ' + NAME[t].toLowerCase());
+  if (ex.length) row('Gains physical', ex.join(', '));
+  const ch = Object.keys(AIL).filter(a => R.chance[a]).map(a => R.chance[a] + '% ' + AIL[a].name.toLowerCase());
+  if (ch.length) row('Built-in ailment chance', ch.join(', '));
+  const mo = [];
+  if (L.more) mo.push(L.more + '% more damage');
+  if (L.moreHit || L.moreHitArea) mo.push(((L.moreHit || 0) + (L.moreHitArea || 0)) + '% more hit damage');
+  if (L.moreAil) mo.push(L.moreAil + '% more ailment damage');
+  ['Ignite', 'Bleed', 'Poison'].forEach(a => { if (L['more' + a]) mo.push(L['more' + a] + '% more ' + a.toLowerCase() + ' damage'); });
+  if (L.inc) mo.push(L.inc + '% increased damage');
+  if (L.speedMore) mo.push(L.speedMore + '% more speed');
+  if (L.speedInc) mo.push(L.speedInc + '% increased speed');
+  if (L.critInc) mo.push(L.critInc + '% increased crit chance');
+  if (L.critMulti) mo.push('+' + L.critMulti + '% crit multiplier');
+  if (mo.length) row('Skill modifiers', mo.map(x => x.replace(/^-(\d)/, '−$1')).join(', '));
+  const qa = Object.keys(L.qualityAdds || {});
+  if (qa.length) row('Quality adds', qa.length + ' modifier' + (qa.length > 1 ? 's' : '') + ' (included above)');
+  box.append(dl);
+  const notes = [];
+  if (L.perLevel) notes.push('This skill lists its damage "per level". Path of Building does not calculate it yet, so the page multiplies by the level you enter.');
+  if (rec.parts) notes.push('Path of Building splits this skill into parts (' + rec.parts.join(', ') + '). The page uses the skill\'s main tags for all of them.');
+  if (rec.qnm && rec.src !== 'item') notes.push('Quality bonus not modelled: ' + rec.qnm.map(x => x.replace(/_/g, ' ')).join('; ') + '.');
+  if (rec.nm) notes.push('Not modelled: ' + rec.nm.map(x => x.replace(/_/g, ' ')).join('; ') + '.');
+  notes.forEach(n => box.append(h('p', { class: 'fhint', text: n })));
+}
+
+/* ---------- rendering: stats ---------- */
+let sliderRefs = {};
+function renderStats(R) {
+  const root = $('#statGroups');
+  root.textContent = '';
+  sliderRefs = {};
+  const defs = statDefs(R, state.skill);
+  const order = [];
+  const by = {};
+  defs.forEach(d => { if (!by[d.group]) { by[d.group] = []; order.push(d.group); } by[d.group].push(d); });
+  order.forEach(gname => {
+    const fs = h('fieldset', { class: 'group' }, h('legend', { text: gname }));
+    by[gname].forEach(d => fs.append(statRow(d)));
+    root.append(fs);
+  });
+}
+function statRow(d) {
+  const id = 'st_' + d.key;
+  const v = getStat(d.key);
+  const range = h('input', { type: 'range', id, min: d.min, max: d.max, step: d.step, value: clamp(v, d.min, d.max) });
+  const numEl = h('input', { type: 'number', inputmode: 'decimal', min: d.min, max: d.hard < 100000 ? d.hard : null, step: 'any', value: round2(v), 'aria-label': d.label + ' value' });
+  range.addEventListener('input', () => { const x = +range.value; setStat(d.key, x); numEl.value = x; update(false); });
+  numEl.addEventListener('input', () => {
+    const x = parseFloat(numEl.value);
+    if (!Number.isFinite(x)) return;
+    const c = clamp(x, d.min, d.hard);
+    setStat(d.key, c);
+    range.value = clamp(c, d.min, d.max);
+    update(false);
+  });
+  numEl.addEventListener('change', () => { numEl.value = round2(getStat(d.key)); });
+  sliderRefs[d.key] = { range, numEl, d };
+  const row = h('div', { class: 'stat' },
+    h('label', { for: id }, h('span', { text: d.label }), d.hint ? h('span', { class: 'hint', text: d.hint }) : null),
+    range,
+    h('div', { class: 'numwrap' }, numEl, h('span', { class: 'unit', text: d.unit })));
+  sliderRefs[d.key].row = row;
+  return row;
+}
+
+/* ---------- rendering: results ---------- */
+function skillLine(R) {
+  if (R.rec) {
+    const lvl = R.rec.src === 'item' ? 'level ' + R.L.level : 'level ' + R.L.level + (state.skill.quality ? ', ' + state.skill.quality + '% quality' : '');
+    return R.rec.n + ' (' + lvl + ') · ' + KIND_LABEL[R.kind];
+  }
+  return R.name + ' · ' + KIND_LABEL[R.kind];
+}
+function renderResults(R) {
+  const r = calc(R, getStat);
+  $('#totalDps').textContent = fmtFull(r.total);
+  $('#skillLine').textContent = skillLine(R);
+
+  const bar = $('#typeBar'), leg = $('#typeLegend');
+  bar.textContent = ''; leg.textContent = '';
+  TYPES.forEach(t => {
+    const v = r.byType[t];
+    if (!(v > 0) || !(r.total > 0)) return;
+    const p = v / r.total * 100;
+    bar.append(h('span', { style: 'width:' + p + '%;background:var(--' + t + ')' }));
+    leg.append(h('span', null, h('i', { style: 'background:var(--' + t + ')' }), NAME[t] + ' ' + Math.round(p) + '%'));
+  });
+
+  const dl = $('#breakdown');
+  dl.textContent = '';
+  const row = (k, v) => { dl.append(h('div', null, h('dt', null, k), h('dd', null, v))); };
+  if (R.kind !== 'dot') row('Hit DPS', fmt(r.hit));
+  R.ails.forEach(a => {
+    const ai = r.info.ail[a];
+    const extra = a === 'poison' ? ' (' + ai.factor.toFixed(1) + ' stacks)' : ' (' + Math.round(ai.factor * 100) + '% uptime)';
+    row(AIL[a].name + ' DPS', [fmt(r[a]), h('small', { text: extra.trim().replace(/^(|)$/g, '') })]);
+  });
+  if (R.dots.length) row('Skill damage over time', fmt(r.dot));
+  if (R.kind !== 'dot') {
+    const hi = r.info.hit;
+    row('Average hit', fmt(hi.perHit));
+    row('Hits per second', R.kind === 'attack' ? [hi.hps.toFixed(2), h('small', { text: 'after accuracy' })] : hi.hps.toFixed(2));
+    row('Crit chance', (hi.cc * 100).toFixed(1) + '%');
+    row('Crit multiplier', Math.round(hi.cm * 100) + '%');
+    if (R.kind === 'attack') row('Chance to hit', Math.round(hi.hitCh * 100) + '%');
+  }
+
+  renderRank(R, r);
+  renderHow(R, r);
+}
+
+function equivInc(target, R) {
+  const base = getStat('incDamage');
+  const f = x => calc(R, k => (k === 'incDamage' ? base + x : getStat(k))).total;
+  if (f(3000) < target) return Infinity;
+  let lo = 0, hi = 3000;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (f(m) < target) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+function renderRank(R, r) {
+  const s = state.skill;
+  const list = $('#rankList');
+  list.textContent = '';
+  const rows = statDefs(R, s).filter(d => d.key !== 'witherEffect' || getStat('wither') > 0).map(d => {
+    const cur = getStat(d.key);
+    const nv = bumpVal(d, cur);
+    if (nv === cur) return { d, gain: 0, nv, capped: true };
+    const r2 = calc(R, k => (k === d.key ? nv : getStat(k)));
+    return { d, gain: r2.total - r.total, nv, newTotal: r2.total, R2: R };
+  });
+  // A Path of Building gem can also gain a level from gear or supports.
+  if (R.rec && R.rec.src !== 'item') {
+    const i = R.rec.lv.indexOf(R.L.level);
+    const next = R.rec.lv[i + 1];
+    const d = { key: '__level', label: 'Gem level', benchLabel: next ? '+1 level' : 'max level' };
+    if (next) {
+      const R2 = resolve(s, { level: next });
+      const r2 = calc(R2, getStat);
+      rows.push({ d, gain: r2.total - r.total, nv: next, newTotal: r2.total, level: true });
+    } else rows.push({ d, gain: 0, capped: true, level: true });
+  }
+  // Quality, when it changes this skill's modelled numbers: up to 20%, then to 23% (corrupted).
+  if (R.rec && R.rec.src !== 'item' && R.rec.q) {
+    const q = clamp(s.quality, 0, 23);
+    const target = q < 20 ? 20 : q < 23 ? 23 : null;
+    const d = { key: '__quality', label: 'Gem quality', benchLabel: target ? 'to ' + target + '%' + (target === 23 ? ' (corrupted)' : '') : 'at 23%' };
+    if (target) {
+      const r2 = calc(resolve(s, { quality: target }), getStat);
+      rows.push({ d, gain: r2.total - r.total, nv: target, newTotal: r2.total, quality: true });
+    } else rows.push({ d, gain: 0, capped: true });
+  }
+  rows.sort((a, b) => b.gain - a.gain);
+  const max = Math.max(1e-9, ...rows.map(x => x.gain));
+  rows.forEach((x, i) => {
+    const pos = x.gain > 1e-9;
+    const p = r.total > 0 ? x.gain / r.total * 100 : 0;
+    let eqTxt = '';
+    if (pos && x.d.key !== 'incDamage') {
+      const eq = equivInc(x.newTotal, R);
+      eqTxt = Number.isFinite(eq) ? '≈ +' + Math.round(eq) + '% inc. damage' : '≈ +3000%+ inc. damage';
+    } else if (pos) eqTxt = 'reference';
+    else eqTxt = x.capped ? 'at cap' : 'no gain';
+    const btn = h('button', { type: 'button', title: 'Apply ' + x.d.benchLabel + ' to ' + x.d.label, disabled: !pos,
+      onclick: () => (x.level ? applyLevel(x.nv) : x.quality ? applyQuality(x.nv) : applyStep(x.d.key, x.nv)) },
+      h('span', { class: 'no', text: String(i + 1) }),
+      h('span', { class: 'nm' }, x.d.label, h('em', { text: x.d.benchLabel })),
+      h('span', { class: 'track' }, h('span', { style: 'width:' + (pos ? x.gain / max * 100 : 0) + '%' })),
+      h('span', { class: 'gain', text: pos ? '+' + (p >= 0.1 ? p.toFixed(1) : p.toFixed(2)) + '%' : '+0%' }),
+      h('span', { class: 'eq', text: eqTxt }),
+      pos ? h('span', { class: 'abs', text: '+' + fmt(x.gain) + ' DPS' }) : null);
+    list.append(h('li', { class: (pos ? '' : 'zero') + (i === 0 && pos ? ' top' : '') }, btn));
+  });
+}
+function applyStep(key, v) {
+  v = round2(v);
+  setStat(key, v);
+  const ref = sliderRefs[key];
+  if (ref) { ref.range.value = clamp(v, ref.d.min, ref.d.max); ref.numEl.value = v; }
+  update(false);
+}
+function applyQuality(q) {
+  state.skill.quality = q;
+  update(true);
+}
+function applyLevel(level) {
+  state.skill.level = level;
+  update(true);
+}
+
+function renderHow(R, r) {
+  const ul = $('#howLive');
+  ul.textContent = '';
+  const li = (title, text) => ul.append(h('li', null, h('b', { text: title }), text));
+  if (R.kind !== 'dot') {
+    const hi = r.info.hit;
+    hi.parts.filter(p => p.amt > 0).forEach(p => {
+      const title = p.tags.length > 1 ? 'Physical → ' + NAME[p.fin] + ' (converted or gained as extra)' : NAME[p.fin] + ' hit';
+      li(title, fmt(p.amt) + ' base × ' + fx(1 + p.inc / 100) + ' increased × ' + fx(hi.more) + ' more × ' + fx(hi.critF) + ' crit × ' +
+        fx(p.res) + ' resistance × ' + fx(p.taken) + ' taken = ' + fmt(p.hit) + ' per hit');
+    });
+    const rateTxt = R.rate.mode === 'fixed' ? 'triggers/s' : 'uses/s';
+    li('Hit rate', hi.uses.toFixed(2) + ' ' + rateTxt + ' × ' + round2(hi.hitsPerUse) + ' hits per use' +
+      (hi.clusters ? ' (' + R.hitsPerUse + ' + ' + hi.clusters + ' clusters × ' + Math.round(R.clusterShare * 100) + '%)' : '') + (R.kind === 'attack' ? ' × ' + Math.round(hi.hitCh * 100) + '% to hit' : '') +
+      ' = ' + hi.hps.toFixed(2) + ' hits/s → ' + fmt(r.hit) + ' hit DPS');
+  }
+  R.ails.forEach(a => {
+    const i = r.info.ail[a];
+    const tail = a === 'poison'
+      ? ' per poison × ' + i.factor.toFixed(2) + ' stacks (' + i.rate.toFixed(2) + '/s × ' + i.dur.toFixed(1) + ' s)'
+      : ' × ' + Math.round(i.factor * 100) + '% uptime (' + i.rate.toFixed(2) + '/s × ' + i.dur.toFixed(1) + ' s)';
+    li(AIL[a].name + ' (' + Math.round(i.applyCh * 100) + '% of hits apply)',
+      fmt(i.base) + ' base × ' + i.pct + '/s × ' + fx(1 + i.inc / 100) + ' increased × ' + fx(i.more) + ' more × ' + fx(i.mult) + ' DoT multi × ' +
+      fx(i.res) + ' resistance × ' + fx(i.taken) + ' taken = ' + fmt(i.one) + tail + ' = ' + fmt(r[a]) + ' DPS');
+  });
+  r.info.dots.forEach(i => {
+    li(NAME[i.t] + ' damage over time (from the skill)',
+      fmt(i.base) + ' base × ' + fx(1 + i.inc / 100) + ' increased × ' + fx(i.more) + ' more × ' + fx(i.mult) + ' DoT multi × ' +
+      fx(i.res) + ' resistance × ' + fx(i.taken) + ' taken = ' + fmt(i.v) + ' DPS');
+  });
+}
+
+/* ---------- saved skills ---------- */
+function renderSaved(selectName) {
+  const sel = $('#savedSelect');
+  sel.textContent = '';
+  if (!state.saved.length) sel.append(h('option', { value: '', text: 'No saved skills yet' }));
+  state.saved.forEach((x, i) => sel.append(h('option', { value: String(i), text: x.name })));
+  if (selectName != null) {
+    const i = state.saved.findIndex(x => x.name === selectName);
+    if (i >= 0) sel.value = String(i);
+  }
+  const none = !state.saved.length;
+  sel.disabled = none; $('#loadSaved').disabled = none; $('#deleteSaved').disabled = none;
+}
+let msgTimer = 0;
+function flash(text) {
+  const m = $('#saveMsg');
+  m.textContent = text;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { m.textContent = ''; }, 2500);
+}
+$('#saveSkill').addEventListener('click', () => {
+  const name = (state.skill.name || '').trim() || 'Unnamed skill';
+  const entry = { name, skill: mkSkill(state.skill), stats: cleanStats(state.stats) };
+  const i = state.saved.findIndex(x => x.name === name);
+  if (i >= 0) state.saved[i] = entry; else state.saved.push(entry);
+  save();
+  renderSaved(name);
+  flash(i >= 0 ? 'Updated "' + name + '"' : 'Saved "' + name + '"');
+});
+$('#loadSaved').addEventListener('click', () => {
+  const x = state.saved[+$('#savedSelect').value];
+  if (!x) return;
+  state.skill = mkSkill(x.skill);
+  state.stats = cleanStats(x.stats);
+  update(true);
+  flash('Loaded "' + x.name + '"');
+});
+$('#deleteSaved').addEventListener('click', () => {
+  const i = +$('#savedSelect').value;
+  const x = state.saved[i];
+  if (!x) return;
+  if (!confirm('Delete the saved skill "' + x.name + '"?')) return;
+  state.saved.splice(i, 1);
+  save();
+  renderSaved();
+  flash('Deleted "' + x.name + '"');
+});
+$('#resetStats').addEventListener('click', () => {
+  state.stats = Object.assign({}, DEFAULT_STATS);
+  update(true);
+});
+
+/* ---------- update loop ---------- */
+function update(structural) {
+  if (structural) renderSkill();
+  const R = resolve(state.skill);
+  if (structural) renderStats(R);
+  renderSkillInfo(R);
+  const we = sliderRefs.witherEffect;
+  if (we && we.row) we.row.hidden = !(getStat('wither') > 0);
+  const ws = document.getElementById('weaponSum');
+  if (ws) ws.replaceChildren(...(R.weapon ? [weaponSummary(R.weapon)] : []));
+  renderResults(R);
+  queueSave();
+}
+
+if (DATA) {
+  const m = DATA.meta;
+  $('#dataSource').textContent = 'Skill data: ' + m.source + (m.commit ? ', commit ' + m.commit : '') + ', built ' + m.built + '. Skill and item data © Grinding Gear Games.';
+}
+load();
+renderSaved();
+update(true);
+})();
+</script>
+</body>
+</html>
